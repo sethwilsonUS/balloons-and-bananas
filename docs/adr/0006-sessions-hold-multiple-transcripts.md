@@ -10,6 +10,6 @@ Until now a session bundled exactly one transcript source, and the importer deri
 ## Consequences
 
 - Every existing passage link resolves to the transcript it was created against (v1 or archived research), never silently to a newer one.
-- The default transcript is the archived research transcript when one exists; otherwise the primary transcript of the newest generation. Older transcripts stay selectable, not hidden.
+- The default transcript is the archived research transcript when one exists; otherwise the primary transcript of the newest qualifying collection generation (or the existing TalkBank AI draft when no qualifying collection generation exists). Older transcripts stay selectable, not hidden.
 - Transcript origin becomes a property of each transcript, not of the session; filters and search results must say which transcript matched.
-- Session slugs stay tied to the recording stem; transcripts are addressed within the session, so the importer's collision rule applies to sessions, not transcripts.
+- Existing sessions retain their assigned slugs when additional transcripts are attached, rather than re-deriving slugs from recording stems; transcripts are addressed within the session, so the importer's collision rule applies to sessions, not transcripts.

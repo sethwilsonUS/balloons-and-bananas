@@ -21,6 +21,6 @@ This repository is **public**. Everything committed to Git or posted in PR text/
 
 ## Accessibility & Engineering Guardrails (`AGENTS.md`)
 
-- **Accessibility (WCAG 2.2 AA & VoiceOver):** The maintainer is legally blind and uses VoiceOver. Require full keyboard operability, visible focus indicators, valid landmarks and heading order, live-region announcements for async updates, `prefers-reduced-motion` compliance, contrast compliance across light/dark/system themes, and never rely on color alone or mouse-only controls.
+- **Accessibility (WCAG 2.2 AA & VoiceOver):** Require WCAG 2.2 AA compliance, full VoiceOver and screen-reader semantics, full keyboard operability, visible focus indicators, valid landmarks and heading order, live-region announcements for async updates, `prefers-reduced-motion` compliance, contrast compliance across light/dark/system themes, and never rely on color alone or mouse-only controls.
 - **Runtime boundaries & I/O:** Flag unvalidated `as T` assertions at JSON, storage, API, or request boundaries and incomplete `FileHandle.read()` loops.
 - **State machines, URLs, Markdown, CSS, & Tests:** Flag refs/timers/effects that leak or ignore synchronous DOM truth, overloaded sentinel values, redirects dropping validated query params/fragments, regex-based Markdown transforms, comma-grouped vendor CSS pseudo-elements (`::-webkit-*`, `::-moz-*`), non-recursive route scans in `scripts/check-build-output.mjs`, and tautological or racy Playwright assertions.

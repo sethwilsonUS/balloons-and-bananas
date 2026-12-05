@@ -19,7 +19,7 @@ The citable unit of the collection: one set of associated recordings together wi
 _Avoid_: Entry, recording (for the bundle), episode
 
 **Transcript**:
-One complete text of a session's speech, with exactly one transcript origin and, for AI transcripts, one generation. A session may hold several.
+One complete text of a session's speech, with exactly one transcript origin and, for collection AI drafts, one generation. A session may hold several.
 _Avoid_: Version (alone), source (alone)
 
 **Generation**:
@@ -39,7 +39,7 @@ An AI transcript of a locked-test-set recording, published beside that session's
 _Avoid_: Comparison transcript (for this), demo, sample
 
 **Default transcript**:
-The transcript a session opens to: its archived research transcript if one exists, otherwise the primary transcript of the newest generation.
+The transcript a session opens to: its archived research transcript if one exists, otherwise the primary transcript of the newest qualifying generation (or the existing TalkBank AI draft when no qualifying collection generation exists).
 _Avoid_: Current, latest transcript
 
 **Minimal CHAT**:
