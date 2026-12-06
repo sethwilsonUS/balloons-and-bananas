@@ -26,11 +26,11 @@ const audio = { ...recording, audioId: assetId };
 // This is also enforced on the server: no arbitrary text field is accepted.
 // Property order prioritizes the two dimensions available without Analytics Plus.
 const schemas = {
-  search_completed: { results: integer(1_000_000), queryLength: integer(300), wordCount: integer(300), page: integer(100_000, 1), view, origin: optional(origin), marker: optional(isLinguisticMarkerId), theme: optional(themes) },
+  search_completed: { results: integer(1_000_000), queryLength: integer(300), wordCount: integer(300), page: integer(100_000, 1), view, widened: boolean, theme: optional(themes), origin: optional(origin), marker: optional(isLinguisticMarkerId) },
   section_view: { section: oneOf('overview', 'recordings', 'research', 'about') },
   recording_view: recording,
   recording_open: { recordingId, action: oneOf('guide', 'passage'), origin, view, passage: integer(1_000_000, 1) },
-  filter_changed: { filter: oneOf('theme', 'origin', 'marker', 'speaker', 'age', 'sort', 'clear'), value: (value: unknown) => value === '' || value === 'all' || themes(value) || origin(value) || isLinguisticMarkerId(value) || oneOf('child', 'any', 'min', 'max', 'range', 'relevance', 'age-asc', 'age-desc')(value) },
+  filter_changed: { filter: oneOf('theme', 'origin', 'marker', 'speaker', 'age', 'sort', 'widened', 'clear'), value: (value: unknown) => boolean(value) || value === '' || value === 'all' || themes(value) || origin(value) || isLinguisticMarkerId(value) || oneOf('child', 'any', 'min', 'max', 'range', 'relevance', 'age-asc', 'age-desc')(value) },
   view_changed: { view },
   share_link: { outcome: oneOf('copied', 'manual', 'error') },
   research_open: { documentId, action: oneOf('read', 'download'), assetId },
@@ -74,6 +74,7 @@ export function sanitizeArchiveEvent(name: unknown, properties: unknown, propert
   }
   if (!Object.keys(safe).length) return null;
   if ('recordingId' in schema && !Object.hasOwn(safe, 'recordingId')) return null;
+  if (name === 'filter_changed' && (safe.filter === 'widened') !== (typeof safe.value === 'boolean')) return null;
   return { name: name as ArchiveEventName, properties: safe };
 }
 

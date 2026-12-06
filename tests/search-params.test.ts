@@ -29,7 +29,7 @@ const VALID_TOPICS = new Set([
 
 test('parseSearchUrlParams parses all supported parameters from URLSearchParams and Next.js plain records', () => {
   const fromUrl = parseSearchUrlParams(
-    new URLSearchParams('q=blue+locomotive&topic=Play+and+imagination&origin=archived_research&marker=repetition&speaker=any&ageMin=18&ageMax=30&sort=age-desc&view=list&page=3'),
+    new URLSearchParams('q=blue+locomotive&topic=Play+and+imagination&origin=archived_research&marker=repetition&speaker=any&ageMin=18&ageMax=30&sort=age-desc&view=list&page=3&widened=1'),
     { validTopics: VALID_TOPICS },
   );
   assert.deepEqual(fromUrl, {
@@ -43,6 +43,7 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
     sort: 'age-desc',
     view: 'list',
     page: 3,
+    widened: true,
   });
 
   // Next.js page searchParams plain object (including repeated keys as string[]).
@@ -58,6 +59,7 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
       sort: 'age-asc',
       view: 'details',
       page: '2',
+      widened: 'true',
     },
     { validTopics: VALID_TOPICS },
   );
@@ -72,12 +74,13 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
     sort: 'age-asc',
     view: 'details',
     page: 2,
+    widened: true,
   });
 });
 
 test('parseSearchUrlParams rejects or safely ignores invalid, out-of-range, and inverted parameters', () => {
   const invalid = parseSearchUrlParams(
-    new URLSearchParams('q=+++&topic=Unknown+Theme&origin=invalid_origin&marker=fake&speaker=any&ageMin=-5&ageMax=999&sort=oldest&view=grid&page=0'),
+    new URLSearchParams('q=+++&topic=Unknown+Theme&origin=invalid_origin&marker=fake&speaker=any&ageMin=-5&ageMax=999&sort=oldest&view=grid&page=0&widened=bogus'),
     { validTopics: VALID_TOPICS },
   );
   assert.deepEqual(invalid, {
@@ -91,6 +94,7 @@ test('parseSearchUrlParams rejects or safely ignores invalid, out-of-range, and 
     sort: 'age-asc',
     view: 'details',
     page: 1,
+    widened: false,
   });
 
   // Inverted age range is ignored completely rather than producing a 400 or invented span.
@@ -122,10 +126,10 @@ test('serializeSearchUrlParams and buildSearchHref omit defaults, preserve 0 mon
   assert.equal(buildSearchHref(bare), '/search');
 
   const states: SearchUrlState[] = [
-    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', ageMin: undefined, ageMax: undefined, sort: 'relevance', view: 'details', page: 1 },
-    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', ageMin: undefined, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1 },
-    { query: '', topic: 'Play and imagination', origin: 'local_ai_draft', marker: 'repetition', speaker: 'any', ageMin: 0, ageMax: 30, sort: 'age-desc', view: 'list', page: 4 },
-    { query: '', topic: '', origin: '', marker: 'pause', speaker: 'child', ageMin: 24, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1 },
+    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', ageMin: undefined, ageMax: undefined, sort: 'relevance', view: 'details', page: 1, widened: false },
+    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', ageMin: undefined, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1, widened: false },
+    { query: '', topic: 'Play and imagination', origin: 'local_ai_draft', marker: 'repetition', speaker: 'any', ageMin: 0, ageMax: 30, sort: 'age-desc', view: 'list', page: 4, widened: true },
+    { query: '', topic: '', origin: '', marker: 'pause', speaker: 'child', ageMin: 24, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1, widened: false },
   ];
 
   for (const state of states) {
@@ -139,8 +143,9 @@ test('serializeSearchUrlParams and buildSearchHref omit defaults, preserve 0 mon
   assert.equal(buildSearchHref(states[1]), '/search?q=locomotive&sort=age-asc');
   assert.equal(buildSearchHref(states[3]), '/search?marker=pause&ageMin=24');
 
-  // Zero-month lower bound is serialized explicitly (never dropped as falsy).
+  // Zero-month lower bound is serialized explicitly (never dropped as falsy), and widened=1 round-trips.
   assert.ok(buildSearchHref(states[2]).includes('ageMin=0'));
+  assert.ok(buildSearchHref(states[2]).includes('widened=1'));
 
   // Inverted bounds are never emitted even if passed programmatically.
   assert.equal(
@@ -156,6 +161,9 @@ test('hasActiveSearchFilters and searchRequestFromUrlState map URL state cleanly
   assert.equal(hasActiveSearchFilters({ ...bare, ageMax: 0 }), true);
   assert.equal(hasActiveSearchFilters({ ...bare, query: 'bell' }), true);
   assert.equal(hasActiveSearchFilters({ ...bare, origin: 'archived_research' }), true);
+  assert.equal(hasActiveSearchFilters({ ...bare, widened: true }), true);
+  assert.equal(searchRequestFromUrlState({ ...bare, widened: true }).widened, true);
+  assert.equal(concordanceRequestFromUrlState({ ...bare, widened: true }).widened, true);
 
   const full = parseSearchUrlParams(
     new URLSearchParams('q=ferry&topic=Outings+and+nature&origin=local_ai_draft&marker=question&speaker=any&ageMin=24&ageMax=36&sort=age-asc&view=list&page=2'),
@@ -316,6 +324,11 @@ test('parseSearchResponse validates the /api/search response boundary and reject
     { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptId: undefined }] },
     { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptId: '   ' }] },
     { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptId: 'V1_bad' }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptOrigin: 'bogus' }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptRole: 'bogus' }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], transcriptHits: 'not-an-array' }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], transcriptHits: [{ transcriptId: 'BAD_ID', transcriptOrigin: 'local_ai_draft', generation: 'v1', role: 'primary', sourceName: 'a.json', excerpt: 'x' }] }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], transcriptHits: [{ transcriptId: 'v1', transcriptOrigin: 'local_ai_draft', generation: null, role: 'primary', sourceName: 'a.json', excerpt: 'x' }] }] },
     { ...validPayload, results: [{ ...validPayload.results[0], matchedPassage: undefined, matchedTranscriptId: undefined }] },
     { ...validPayload, results: [{ ...validPayload.results[0], session: { ...validPayload.results[0].session, origin: 'bogus' } }] },
     { ...validPayload, results: [{ ...validPayload.results[0], session: { ...validPayload.results[0].session, topics: 'not-an-array' } }] },
@@ -323,6 +336,32 @@ test('parseSearchResponse validates the /api/search response boundary and reject
   ]) {
     assert.equal(parseSearchResponse(malformed), null, `Expected malformed payload to be rejected: ${JSON.stringify(malformed)}`);
   }
+
+  // Valid widened transcriptHits payload parses cleanly.
+  const widenedValid = parseSearchResponse({
+    ...validPayload,
+    results: [
+      {
+        ...validPayload.results[0],
+        matchedTranscriptOrigin: 'local_ai_draft',
+        matchedTranscriptGeneration: 'v1',
+        matchedTranscriptRole: 'primary',
+        transcriptHits: [
+          {
+            transcriptId: 'v1',
+            transcriptOrigin: 'local_ai_draft',
+            generation: 'v1',
+            role: 'primary',
+            sourceName: '020604-local.json',
+            excerpt: 'Can the blue locomotive meet the ferry at the pier?',
+            matchedPassage: 3,
+          },
+        ],
+      },
+    ],
+  });
+  assert.ok(widenedValid);
+  assert.equal(widenedValid.results[0].transcriptHits?.length, 1);
 
   // Guide/browse results without matchedPassage or linguisticEvidence may omit matchedTranscriptId.
   const guideWithoutTranscriptId = parseSearchResponse({
@@ -467,6 +506,8 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
     { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: '' }] },
     { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: 'BAD_ID' }] },
     { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: 123 }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptGeneration: 123 }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptRole: 'bogus' }] },
   ]) {
     assert.equal(parseConcordanceResponse(malformed), null, `Expected malformed concordance payload to be rejected: ${JSON.stringify(malformed)}`);
   }

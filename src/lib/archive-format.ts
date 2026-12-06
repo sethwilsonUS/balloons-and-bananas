@@ -1,3 +1,4 @@
+import { isTranscriptOrigin, isTranscriptRole } from './results-view';
 import { deriveSessionSlug, isValidSessionSlug, isValidTranscriptId, normalizeSlugToken } from './sessions';
 import { ARCHIVE_NAME } from './site';
 import type {
@@ -67,8 +68,6 @@ export interface StoredArchiveData {
   assets: Record<string, ArchiveAsset>;
 }
 
-const VALID_ORIGINS = new Set<string>(['archived_research', 'talkbank_ai_draft', 'local_ai_draft']);
-const VALID_ROLES = new Set<string>(['source', 'primary', 'comparison', 'evaluation']);
 const VALID_DOCUMENT_CATEGORIES = new Set<string>(['overview', 'research', 'guide']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,14 +76,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string');
-}
-
-function isTranscriptOrigin(value: unknown): value is TranscriptOrigin {
-  return typeof value === 'string' && VALID_ORIGINS.has(value);
-}
-
-function isTranscriptRole(value: unknown): value is TranscriptRole {
-  return typeof value === 'string' && VALID_ROLES.has(value);
 }
 
 function isDocumentCategory(value: unknown): value is ArchiveDocument['category'] {

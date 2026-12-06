@@ -1,14 +1,30 @@
 import MiniSearch, { type SearchResult as MiniSearchResult } from 'minisearch';
 import { compareSessionsByAge, isValidAgeMonths, sessionMatchesAgeRange } from './age';
-import { makeLinguisticSearch } from './linguistic-search';
+import { makeLinguisticSearch, makeWidenedLinguisticSearch } from './linguistic-search';
 import { isSearchSort, SEARCH_SORTS, shortOverview } from './results-view';
-import type { ArchiveData, SearchPageSize, SearchRequest, SearchResponse, SearchSort, Session, SessionCard } from './types';
+import { getDefaultTranscript, getOrderedSessionTranscripts } from './sessions';
+import type {
+  ArchiveData,
+  LinguisticEvidence,
+  Passage,
+  SearchPageSize,
+  SearchRequest,
+  SearchResponse,
+  SearchResult,
+  SearchSort,
+  Session,
+  SessionCard,
+  SessionTranscript,
+  TranscriptSearchHit,
+} from './types';
 
 export { isSearchSort, SEARCH_SORTS };
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 const collapseWhitespace = (s: string) => s.replace(/\s+/g, ' ').trim();
 const normalizeWords = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const SPACE_OR_PUNCTUATION = /[\n\r\p{Z}\p{P}]+/u;
+const tokenizeQueryTerms = (query: string) => query.split(SPACE_OR_PUNCTUATION).map(fold).filter(Boolean);
 
 export function isSearchPageSize(value: unknown): value is SearchPageSize {
   return value === 18 || value === 36;
@@ -123,8 +139,8 @@ function pickGuideExcerpt(session: Session, queryTerms: string[], hit: MiniSearc
   return pickTruncatedOverviewExcerpt(session, queryTerms, hit);
 }
 
-function pickTranscriptMatch(
-  session: Session,
+function pickTranscriptMatchForPassages(
+  passages: readonly Passage[],
   queryTerms: string[],
   foldedGuideText: string,
   hit: MiniSearchResult | undefined,
@@ -138,8 +154,8 @@ function pickTranscriptMatch(
   let bestExactHits = 0;
   let bestMatchedHits = 0;
 
-  for (let index = 0; index < session.transcript.length; index += 1) {
-    const text = session.transcript[index]?.text ?? '';
+  for (let index = 0; index < passages.length; index += 1) {
+    const text = passages[index]?.text ?? '';
     if (!text.trim()) continue;
     const folded = fold(text);
     const missingHits = missingFromGuide.filter(term => folded.includes(term)).length;
@@ -161,36 +177,434 @@ function pickTranscriptMatch(
   if (bestIndex >= 0) {
     const focusTerms = bestMissingHits > 0 ? missingFromGuide : transcriptTerms;
     return {
-      excerpt: excerpt(session.transcript[bestIndex].text, focusTerms),
+      excerpt: excerpt(passages[bestIndex].text, focusTerms),
       matchedPassage: bestIndex + 1,
     };
   }
 
-  const transcript = session.transcript.map(passage => passage.text).join('\n');
+  const transcript = passages.map(passage => passage.text).join('\n');
   return { excerpt: excerpt(transcript, transcriptTerms) };
 }
+
+function resolveDefaultTranscript(session: Session): SessionTranscript {
+  if (session.transcripts?.length) {
+    return getDefaultTranscript(session);
+  }
+  return {
+    id: session.defaultTranscriptId,
+    transcriptOrigin: session.origin,
+    generation: session.origin === 'local_ai_draft' ? 'v1' : null,
+    role: session.origin === 'local_ai_draft' ? 'primary' : 'source',
+    sourceName: session.sourceName,
+    sources: session.sources,
+    passages: session.transcript,
+    sourceSha256: session.sourceSha256,
+  };
+}
+
+function resolveSessionTranscripts(session: Session): SessionTranscript[] {
+  if (session.transcripts?.length) {
+    return getOrderedSessionTranscripts(session);
+  }
+  return [resolveDefaultTranscript(session)];
+}
+
+function sessionGuideText(session: Session): string {
+  return [
+    session.title,
+    session.sourceName,
+    ...session.recordings.map(r => r.name),
+    session.topics.join(' '),
+    session.overview,
+    ...session.moments.map(moment => `${moment.title}: ${moment.description}`),
+  ].join('\n');
+}
+
+function sessionGuideOnlyText(session: Session): string {
+  return [
+    session.title,
+    ...session.recordings.map(r => r.name),
+    session.topics.join(' '),
+    session.overview,
+    ...session.moments.map(moment => `${moment.title}: ${moment.description}`),
+  ].join('\n');
+}
+
+function boundedEditDistance(a: string, b: string, maxDistance: number): number {
+  if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const curr = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      curr.push(val);
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDistance) return maxDistance + 1;
+    prev = curr;
+  }
+  return prev[b.length];
+}
+
+function transcriptCoversAllQueryTerms(
+  passages: readonly Passage[],
+  terms: readonly string[],
+  hit: MiniSearchResult | undefined,
+): boolean {
+  if (!terms.length) return false;
+  const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
+  if (!matchedFields.has('transcript')) return false;
+  const foldedTranscript = fold(passages.map(passage => passage.text).join('\n'));
+  const transcriptTokens = matchedTermsForField(hit, 'transcript');
+  return terms.every(term => {
+    if (foldedTranscript.includes(term)) return true;
+    return transcriptTokens.some(token => {
+      if (token.startsWith(term)) return true;
+      const maxEdits = Math.floor(Math.max(term.length, token.length) * 0.2);
+      return maxEdits > 0 && boundedEditDistance(term, token, maxEdits) <= maxEdits;
+    });
+  });
+}
+
+function transcriptSourceMatchesQuery(
+  sourceName: string,
+  terms: readonly string[],
+  foldedGuideOnlyText: string,
+  hit: MiniSearchResult | undefined,
+): boolean {
+  const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
+  if (!matchedFields.has('sourceName')) return false;
+  const foldedSource = fold(sourceName);
+  const sourceTokens = matchedTermsForField(hit, 'sourceName');
+  return terms.some(term => {
+    if (foldedGuideOnlyText.includes(term)) return false;
+    if (foldedSource.includes(term)) return true;
+    return sourceTokens.some(token => {
+      if (!foldedSource.includes(token)) return false;
+      if (token.startsWith(term)) return true;
+      const maxEdits = Math.floor(Math.max(term.length, token.length) * 0.2);
+      return maxEdits > 0 && boundedEditDistance(term, token, maxEdits) <= maxEdits;
+    });
+  });
+}
+
+const MINISEARCH_OPTIONS = {
+  fields: ['title', 'sourceName', 'topics', 'overview', 'moments', 'transcript'],
+  idField: 'id',
+  processTerm: fold,
+  searchOptions: {
+    boost: { title: 6, sourceName: 5, topics: 4, overview: 3, moments: 2 },
+    prefix: true,
+    fuzzy: 0.15,
+    combineWith: 'AND' as const,
+  },
+};
 
 export function makeSearch(data: ArchiveData) {
   const byId = new Map(data.sessions.map(session => [session.id, session]));
   const linguisticSearch = makeLinguisticSearch(data.sessions);
-  const index = new MiniSearch({
-    fields: ['title', 'sourceName', 'topics', 'overview', 'moments', 'transcript'],
-    idField: 'id', processTerm: fold,
-    searchOptions: { boost: { title: 6, sourceName: 5, topics: 4, overview: 3, moments: 2 }, prefix: true, fuzzy: 0.15, combineWith: 'AND' },
-  });
-  index.addAll(data.sessions.map(session => ({
-    id: session.id, title: session.title, sourceName: [session.sourceName, ...session.recordings.map(r => r.name)].join(' '),
-    topics: session.topics.join(' '), overview: session.overview,
-    moments: session.moments.map(moment => `${moment.title} ${moment.description}`).join('\n'),
-    transcript: session.transcript.map(passage => passage.text).join('\n'),
-  })));
+  const widenedLinguisticSearch = makeWidenedLinguisticSearch(data.sessions);
+
+  const defaultIndex = new MiniSearch(MINISEARCH_OPTIONS);
+  defaultIndex.addAll(data.sessions.map(session => {
+    const defaultTx = resolveDefaultTranscript(session);
+    return {
+      id: session.id,
+      title: session.title,
+      sourceName: [defaultTx.sourceName, ...session.recordings.map(r => r.name)].join(' '),
+      topics: session.topics.join(' '),
+      overview: session.overview,
+      moments: session.moments.map(moment => `${moment.title} ${moment.description}`).join('\n'),
+      transcript: defaultTx.passages.map(passage => passage.text).join('\n'),
+    };
+  }));
+
+  let widenedIndex: MiniSearch | undefined;
+  let widenedDocs: Map<string, { session: Session; transcript: SessionTranscript }> | undefined;
+
+  function ensureWidenedIndex() {
+    if (widenedIndex && widenedDocs) {
+      return { widenedIndex, widenedDocs };
+    }
+    const docs = new Map<string, { session: Session; transcript: SessionTranscript }>();
+    const index = new MiniSearch(MINISEARCH_OPTIONS);
+    const documents: Array<Record<string, string>> = [];
+    let docSeq = 0;
+    for (const session of data.sessions) {
+      const ordered = resolveSessionTranscripts(session);
+      const momentsText = session.moments.map(moment => `${moment.title} ${moment.description}`).join('\n');
+      const topicsText = session.topics.join(' ');
+      const recordingNames = session.recordings.map(r => r.name);
+      for (const transcript of ordered) {
+        const docId = String(docSeq++);
+        docs.set(docId, { session, transcript });
+        documents.push({
+          id: docId,
+          title: session.title,
+          sourceName: [transcript.sourceName, ...recordingNames].join(' '),
+          topics: topicsText,
+          overview: session.overview,
+          moments: momentsText,
+          transcript: transcript.passages.map(passage => passage.text).join('\n'),
+        });
+      }
+    }
+    index.addAll(documents);
+    widenedIndex = index;
+    widenedDocs = docs;
+    return { widenedIndex, widenedDocs };
+  }
+
+  function searchWidened(request: SearchRequest): SearchResponse {
+    const pageSize: SearchPageSize = request.pageSize === 36 ? 36 : 18;
+    const query = (request.query ?? '').trim().slice(0, 300);
+    const terms = tokenizeQueryTerms(query);
+    const ageMin = isValidAgeMonths(request.ageMin) ? request.ageMin : undefined;
+    const ageMax = isValidAgeMonths(request.ageMax) ? request.ageMax : undefined;
+    const linguisticBySession = request.marker
+      ? widenedLinguisticSearch(request.marker, request.speaker ?? 'child')
+      : undefined;
+
+    interface CandidateTranscript {
+      transcript: SessionTranscript;
+      hit?: MiniSearchResult;
+      evidence?: LinguisticEvidence;
+    }
+    interface SessionBucket {
+      session: Session;
+      hitsByTranscriptId: Map<string, MiniSearchResult>;
+    }
+
+    const buckets = new Map<string, SessionBucket>();
+    if (query) {
+      const widened = ensureWidenedIndex();
+      const rawHits = widened.widenedIndex.search(query);
+      for (const rawHit of rawHits) {
+        const doc = widened.widenedDocs.get(String(rawHit.id));
+        if (!doc) continue;
+        let bucket = buckets.get(doc.session.id);
+        if (!bucket) {
+          bucket = {
+            session: doc.session,
+            hitsByTranscriptId: new Map(),
+          };
+          buckets.set(doc.session.id, bucket);
+        }
+        bucket.hitsByTranscriptId.set(doc.transcript.id, rawHit);
+      }
+    } else {
+      for (const session of data.sessions) {
+        buckets.set(session.id, {
+          session,
+          hitsByTranscriptId: new Map(),
+        });
+      }
+    }
+
+    const qualified: Array<{
+      session: Session;
+      bestScore: number;
+      candidates: CandidateTranscript[];
+    }> = [];
+
+    for (const bucket of buckets.values()) {
+      const { session } = bucket;
+      if (request.topic && !session.topics.includes(request.topic)) continue;
+      if ((ageMin !== undefined || ageMax !== undefined) && !sessionMatchesAgeRange(session, ageMin, ageMax)) continue;
+
+      const sessionEvidence = linguisticBySession?.get(session.id);
+      if (linguisticBySession && !sessionEvidence) continue;
+
+      const ordered = resolveSessionTranscripts(session);
+      const candidates: CandidateTranscript[] = [];
+      let bestScore = 0;
+      for (const transcript of ordered) {
+        const hit = bucket.hitsByTranscriptId.get(transcript.id);
+        if (query && !hit) continue;
+        if (request.origin && transcript.transcriptOrigin !== request.origin) continue;
+        const evidence = sessionEvidence?.get(transcript.id);
+        if (linguisticBySession && !evidence) continue;
+        if (hit && hit.score > bestScore) {
+          bestScore = hit.score;
+        }
+        candidates.push({
+          transcript,
+          hit,
+          evidence,
+        });
+      }
+      if (candidates.length === 0) continue;
+      qualified.push({ session, bestScore, candidates });
+    }
+
+    const sort: SearchSort = request.sort ?? (query ? 'relevance' : 'age-asc');
+    if (sort === 'relevance' && query) {
+      qualified.sort((a, b) => (b.bestScore - a.bestScore) || compareSessionsByAge(a.session, b.session, 'asc'));
+    } else {
+      const direction = sort === 'age-desc' ? 'desc' : 'asc';
+      qualified.sort((a, b) => compareSessionsByAge(a.session, b.session, direction));
+    }
+
+    const pages = Math.max(1, Math.ceil(qualified.length / pageSize));
+    const page = Math.min(pages, Math.max(1, Math.floor(Number.isFinite(request.page) ? request.page! : 1)));
+    const pageSlice = qualified.slice((page - 1) * pageSize, page * pageSize);
+
+    const results: SearchResult[] = pageSlice.map(({ session, candidates }) => {
+      if (!query) {
+        const transcriptHits: TranscriptSearchHit[] = [];
+        if (request.marker) {
+          for (const candidate of candidates) {
+            if (!candidate.evidence) continue;
+            transcriptHits.push({
+              transcriptId: candidate.transcript.id,
+              transcriptOrigin: candidate.transcript.transcriptOrigin,
+              generation: candidate.transcript.generation,
+              role: candidate.transcript.role,
+              sourceName: candidate.transcript.sourceName,
+              excerpt: '',
+              linguisticEvidence: candidate.evidence,
+            });
+          }
+        } else if (
+          request.origin
+          && (
+            candidates.length > 1
+            || candidates.some(
+              candidate =>
+                candidate.transcript.transcriptOrigin !== session.origin
+                || candidate.transcript.id !== session.defaultTranscriptId,
+            )
+          )
+        ) {
+          for (const candidate of candidates) {
+            transcriptHits.push({
+              transcriptId: candidate.transcript.id,
+              transcriptOrigin: candidate.transcript.transcriptOrigin,
+              generation: candidate.transcript.generation,
+              role: candidate.transcript.role,
+              sourceName: candidate.transcript.sourceName,
+              excerpt: '',
+            });
+          }
+        }
+
+        const primaryEvidence = transcriptHits[0];
+        return {
+          session: sessionCard(session),
+          excerpt: '',
+          matchedIn: 'browse',
+          ...(primaryEvidence?.linguisticEvidence
+            ? {
+                matchedTranscriptId: primaryEvidence.transcriptId,
+                matchedTranscriptOrigin: primaryEvidence.transcriptOrigin,
+                matchedTranscriptGeneration: primaryEvidence.generation,
+                matchedTranscriptRole: primaryEvidence.role,
+                linguisticEvidence: primaryEvidence.linguisticEvidence,
+              }
+            : {}),
+          ...(transcriptHits.length > 0 ? { transcriptHits } : {}),
+        };
+      }
+
+      const foldedGuideOnlyText = fold(sessionGuideOnlyText(session));
+      const anyTranscriptMatchedField = candidates.some(candidate =>
+        new Set(Object.values(candidate.hit?.match ?? {}).flat()).has('transcript'),
+      );
+      const anySourceMatchedField = candidates.some(candidate =>
+        transcriptSourceMatchesQuery(candidate.transcript.sourceName, terms, foldedGuideOnlyText, candidate.hit),
+      );
+      const inGuide = terms.every(t => foldedGuideOnlyText.includes(t)) || (!anyTranscriptMatchedField && !anySourceMatchedField);
+
+      const transcriptHits: TranscriptSearchHit[] = [];
+      for (const candidate of candidates) {
+        const { transcript, hit, evidence } = candidate;
+        const sourceMatched = transcriptSourceMatchesQuery(transcript.sourceName, terms, foldedGuideOnlyText, hit);
+
+        // Surface a transcript hit only when that transcript covers EVERY query term itself
+        // (never letting guide-only words attribute a partial transcript match).
+        if (transcriptCoversAllQueryTerms(transcript.passages, terms, hit)) {
+          const match = pickTranscriptMatchForPassages(
+            transcript.passages,
+            terms,
+            inGuide ? '' : foldedGuideOnlyText,
+            hit,
+          );
+          transcriptHits.push({
+            transcriptId: transcript.id,
+            transcriptOrigin: transcript.transcriptOrigin,
+            generation: transcript.generation,
+            role: transcript.role,
+            sourceName: transcript.sourceName,
+            excerpt: match.excerpt,
+            ...(match.matchedPassage !== undefined ? { matchedPassage: match.matchedPassage } : {}),
+            ...(evidence ? { linguisticEvidence: evidence } : {}),
+          });
+        } else if (sourceMatched || evidence) {
+          transcriptHits.push({
+            transcriptId: transcript.id,
+            transcriptOrigin: transcript.transcriptOrigin,
+            generation: transcript.generation,
+            role: transcript.role,
+            sourceName: transcript.sourceName,
+            excerpt: '',
+            ...(evidence ? { linguisticEvidence: evidence } : {}),
+          });
+        }
+      }
+
+      if (inGuide || transcriptHits.length === 0) {
+        const primaryEvidence = transcriptHits.find(item => item.linguisticEvidence);
+        return {
+          session: sessionCard(session),
+          excerpt: pickGuideExcerpt(session, terms, candidates[0]?.hit),
+          matchedIn: 'guide',
+          ...(primaryEvidence?.linguisticEvidence
+            ? {
+                matchedTranscriptId: primaryEvidence.transcriptId,
+                matchedTranscriptOrigin: primaryEvidence.transcriptOrigin,
+                matchedTranscriptGeneration: primaryEvidence.generation,
+                matchedTranscriptRole: primaryEvidence.role,
+                linguisticEvidence: primaryEvidence.linguisticEvidence,
+              }
+            : {}),
+          ...(transcriptHits.length > 0 ? { transcriptHits } : {}),
+        };
+      }
+
+      const primaryHit = transcriptHits[0];
+      return {
+        session: sessionCard(session),
+        excerpt: primaryHit.excerpt,
+        matchedIn: 'transcript',
+        ...(primaryHit.matchedPassage !== undefined ? { matchedPassage: primaryHit.matchedPassage } : {}),
+        ...(primaryHit.matchedPassage !== undefined || primaryHit.linguisticEvidence !== undefined || primaryHit.transcriptId
+          ? {
+              matchedTranscriptId: primaryHit.transcriptId,
+              matchedTranscriptOrigin: primaryHit.transcriptOrigin,
+              matchedTranscriptGeneration: primaryHit.generation,
+              matchedTranscriptRole: primaryHit.role,
+            }
+          : {}),
+        ...(primaryHit.linguisticEvidence ? { linguisticEvidence: primaryHit.linguisticEvidence } : {}),
+        ...(transcriptHits.length > 0 ? { transcriptHits } : {}),
+      };
+    });
+
+    return { total: qualified.length, page, pages, pageSize, results };
+  }
 
   return function search(request: SearchRequest): SearchResponse {
+    if (request.widened) {
+      return searchWidened(request);
+    }
+
     // The route rejects invalid sizes and ages. Keep direct callers bounded as well.
     const pageSize: SearchPageSize = request.pageSize === 36 ? 36 : 18;
     const query = (request.query ?? '').trim().slice(0, 300);
-    const terms = fold(query).split(/\s+/).filter(Boolean);
-    const rawHits = query ? index.search(query) : [];
+    const terms = tokenizeQueryTerms(query);
+    const rawHits = query ? defaultIndex.search(query) : [];
     const hitById = new Map(rawHits.map(r => [String(r.id), r]));
     let sessions = query ? rawHits.map(r => byId.get(r.id)!).filter(Boolean) : [...data.sessions];
     if (request.origin) sessions = sessions.filter(session => session.origin === request.origin);
@@ -209,48 +623,53 @@ export function makeSearch(data: ArchiveData) {
     }
     const pages = Math.max(1, Math.ceil(sessions.length / pageSize));
     const page = Math.min(pages, Math.max(1, Math.floor(Number.isFinite(request.page) ? request.page! : 1)));
-    return { total: sessions.length, page, pages, pageSize, results: sessions.slice((page - 1) * pageSize, page * pageSize).map(session => {
-      const evidence = linguisticMatches?.get(session.id);
-      const linguistic = evidence ? { linguisticEvidence: evidence } : {};
-      if (!query) {
+    return {
+      total: sessions.length,
+      page,
+      pages,
+      pageSize,
+      results: sessions.slice((page - 1) * pageSize, page * pageSize).map(session => {
+        const defaultTx = resolveDefaultTranscript(session);
+        const evidence = linguisticMatches?.get(session.id);
+        const linguistic = evidence ? { linguisticEvidence: evidence } : {};
+        const defaultTranscriptMeta = {
+          matchedTranscriptId: defaultTx.id,
+          matchedTranscriptOrigin: defaultTx.transcriptOrigin,
+          matchedTranscriptGeneration: defaultTx.generation,
+          matchedTranscriptRole: defaultTx.role,
+        };
+        if (!query) {
+          return {
+            session: sessionCard(session),
+            excerpt: '',
+            matchedIn: 'browse',
+            ...(evidence ? defaultTranscriptMeta : {}),
+            ...linguistic,
+          };
+        }
+        const hit = hitById.get(session.id);
+        const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
+        const foldedGuideText = fold(sessionGuideText(session));
+        const inGuide = terms.every(t => foldedGuideText.includes(t)) || !matchedFields.has('transcript');
+        if (inGuide) {
+          return {
+            session: sessionCard(session),
+            excerpt: pickGuideExcerpt(session, terms, hit),
+            matchedIn: 'guide',
+            ...(evidence ? defaultTranscriptMeta : {}),
+            ...linguistic,
+          };
+        }
+        const transcriptMatch = pickTranscriptMatchForPassages(defaultTx.passages, terms, foldedGuideText, hit);
         return {
           session: sessionCard(session),
-          excerpt: '',
-          matchedIn: 'browse',
-          ...(evidence ? { matchedTranscriptId: session.defaultTranscriptId } : {}),
+          excerpt: transcriptMatch.excerpt,
+          matchedIn: 'transcript',
+          ...(transcriptMatch.matchedPassage !== undefined ? { matchedPassage: transcriptMatch.matchedPassage } : {}),
+          ...(transcriptMatch.matchedPassage !== undefined || evidence ? defaultTranscriptMeta : {}),
           ...linguistic,
         };
-      }
-      const hit = hitById.get(session.id);
-      const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
-      const guideText = [
-        session.title,
-        session.sourceName,
-        ...session.recordings.map(r => r.name),
-        session.topics.join(' '),
-        session.overview,
-        ...session.moments.map(moment => `${moment.title}: ${moment.description}`),
-      ].join('\n');
-      const foldedGuideText = fold(guideText);
-      const inGuide = terms.every(t => foldedGuideText.includes(t)) || !matchedFields.has('transcript');
-      if (inGuide) {
-        return {
-          session: sessionCard(session),
-          excerpt: pickGuideExcerpt(session, terms, hit),
-          matchedIn: 'guide',
-          ...(evidence ? { matchedTranscriptId: session.defaultTranscriptId } : {}),
-          ...linguistic,
-        };
-      }
-      const transcriptMatch = pickTranscriptMatch(session, terms, foldedGuideText, hit);
-      return {
-        session: sessionCard(session),
-        excerpt: transcriptMatch.excerpt,
-        matchedIn: 'transcript',
-        ...(transcriptMatch.matchedPassage !== undefined ? { matchedPassage: transcriptMatch.matchedPassage } : {}),
-        ...(transcriptMatch.matchedPassage !== undefined || evidence ? { matchedTranscriptId: session.defaultTranscriptId } : {}),
-        ...linguistic,
-      };
-    }) };
+      }),
+    };
   };
 }

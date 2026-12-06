@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import test from 'node:test';
+import { parseStoredArchiveData } from '../src/lib/archive-format';
 import {
   compareConcordanceSessions,
   CONCORDANCE_CONTEXT_CHARS,
@@ -497,10 +500,10 @@ test('parseConcordanceBody validates /api/concordance request payloads and rejec
     },
   });
 
-  // Empty strings for optional origin/marker stay accepted cleanly.
-  assert.deepEqual(parseConcordanceBody({ query: 'locomotive', origin: '', marker: '' }), {
+  // Empty strings for optional origin/marker and boolean widened stay accepted cleanly.
+  assert.deepEqual(parseConcordanceBody({ query: 'locomotive', origin: '', marker: '', widened: true }), {
     ok: true,
-    request: { query: 'locomotive', origin: '', marker: '' },
+    request: { query: 'locomotive', origin: '', marker: '', widened: true },
   });
 
   for (const invalidBody of [
@@ -520,8 +523,47 @@ test('parseConcordanceBody validates /api/concordance request payloads and rejec
     { page: '2' },
     { page: Infinity },
     { pageSize: 18 },
+    { widened: 'true' },
+    { widened: 1 },
+    { widened: null },
   ]) {
     const result = parseConcordanceBody(invalidBody);
     assert.equal(result.ok, false, `Expected parseConcordanceBody to reject ${JSON.stringify(invalidBody)}`);
   }
+});
+
+test('makeConcordance searches default transcripts only by default and adds non-default transcripts when widened (never guides)', async () => {
+  const rawFixture = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const fixtureData = parseStoredArchiveData(rawFixture);
+  const concordance = makeConcordance(fixtureData);
+
+  // Word only in non-default v1 transcript ("blades") -> 0 rows by default, 1 row in widened mode.
+  assert.equal(concordance({ query: 'blades' }).total, 0);
+  const widenedBlades = concordance({ query: 'blades', widened: true });
+  assert.equal(widenedBlades.total, 1);
+  assert.equal(widenedBlades.sessionCount, 1);
+  assert.equal(widenedBlades.rows[0].sessionSlug, '020912-pinwheel');
+  assert.equal(widenedBlades.rows[0].transcriptId, 'v1');
+  assert.equal(widenedBlades.rows[0].origin, 'local_ai_draft');
+  assert.equal(widenedBlades.rows[0].transcriptGeneration, 'v1');
+  assert.equal(widenedBlades.rows[0].transcriptRole, 'primary');
+  assert.equal(widenedBlades.rows[0].passageNumber, 2);
+
+  // Shared word ("pinwheel") returns 3 default rows vs 5 widened rows across 1 session.
+  const defaultPinwheel = concordance({ query: 'pinwheel' });
+  assert.equal(defaultPinwheel.total, 3);
+  assert.equal(defaultPinwheel.sessionCount, 1);
+  assert.ok(defaultPinwheel.rows.every(row => row.transcriptId === 'v2-primary' && row.transcriptGeneration === 'v2'));
+
+  const widenedPinwheel = concordance({ query: 'pinwheel', widened: true });
+  assert.equal(widenedPinwheel.total, 5);
+  assert.equal(widenedPinwheel.sessionCount, 1);
+  assert.deepEqual(
+    widenedPinwheel.rows.map(row => `${row.transcriptId}#p${row.passageNumber}`),
+    ['v2-primary#p1', 'v2-primary#p2', 'v2-primary#p3', 'v1#p1', 'v1#p2'],
+  );
+
+  // Guide-only words ("balcony", "wooden track") never appear in concordance even when widened.
+  assert.equal(concordance({ query: 'balcony', widened: true }).total, 0);
+  assert.equal(concordance({ query: 'wooden track', widened: true }).total, 0);
 });

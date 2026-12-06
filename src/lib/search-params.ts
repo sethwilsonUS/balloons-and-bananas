@@ -2,7 +2,7 @@ import { isValidAgeMonths, parseAgeMonthsParam } from './age';
 import { isValidTranscriptId } from './citations';
 import { CONCORDANCE_PAGE_SIZE, isConcordancePageSize } from './concordance';
 import { isLinguisticMarkerId, isLinguisticSpeaker, type LinguisticMarkerId, type LinguisticSpeaker } from './linguistic-markers';
-import { isSearchSort, isSearchView, isTranscriptOrigin, pageSizeForView, type SearchView } from './results-view';
+import { isSearchSort, isSearchView, isTranscriptOrigin, isTranscriptRole, pageSizeForView, type SearchView } from './results-view';
 import type {
   ConcordanceRequest,
   ConcordanceResponse,
@@ -16,6 +16,8 @@ import type {
   SearchSort,
   SessionCard,
   TranscriptOrigin,
+  TranscriptRole,
+  TranscriptSearchHit,
 } from './types';
 
 export const MAX_SEARCH_QUERY_LENGTH = 300;
@@ -33,6 +35,7 @@ export interface SearchUrlState {
   sort: SearchSort;
   view: SearchView;
   page: number;
+  widened: boolean;
 }
 
 export type RawSearchParams =
@@ -168,6 +171,9 @@ export function parseSearchUrlParams(
 
   const page = parsePageParam(readParam(params, 'page'));
 
+  const rawWidened = readParam(params, 'widened')?.trim().toLowerCase() ?? '';
+  const widened = rawWidened === '1' || rawWidened === 'true';
+
   return {
     query,
     topic,
@@ -179,6 +185,7 @@ export function parseSearchUrlParams(
     sort,
     view,
     page,
+    widened,
   };
 }
 
@@ -237,6 +244,10 @@ export function serializeSearchUrlParams(
     params.set('page', String(Math.min(MAX_SEARCH_PAGE, state.page)));
   }
 
+  if (state.widened) {
+    params.set('widened', '1');
+  }
+
   return params;
 }
 
@@ -250,7 +261,7 @@ export function buildSearchHref(
 
 export function hasActiveSearchFilters(
   state: Pick<SearchUrlState, 'query' | 'topic' | 'origin' | 'marker' | 'ageMin' | 'ageMax'>
-    & Partial<Pick<SearchUrlState, 'view' | 'speaker'>>,
+    & Partial<Pick<SearchUrlState, 'view' | 'speaker' | 'widened'>>,
 ): boolean {
   return Boolean(
     state.query.trim()
@@ -259,7 +270,8 @@ export function hasActiveSearchFilters(
     || state.marker
     || (state.view === 'concordance' && state.speaker === 'child')
     || state.ageMin !== undefined
-    || state.ageMax !== undefined,
+    || state.ageMax !== undefined
+    || state.widened,
   );
 }
 
@@ -277,6 +289,7 @@ export function searchRequestFromUrlState(state: SearchUrlState): SearchRequest 
   };
   if (isValidAgeMonths(state.ageMin)) request.ageMin = state.ageMin;
   if (isValidAgeMonths(state.ageMax)) request.ageMax = state.ageMax;
+  if (state.widened) request.widened = true;
   return request;
 }
 
@@ -292,6 +305,7 @@ export function concordanceRequestFromUrlState(state: SearchUrlState): Concordan
   };
   if (isValidAgeMonths(state.ageMin)) request.ageMin = state.ageMin;
   if (isValidAgeMonths(state.ageMax)) request.ageMax = state.ageMax;
+  if (state.widened) request.widened = true;
   return request;
 }
 
@@ -320,7 +334,7 @@ export function buildSessionHrefFromSearch(
     : null;
   const params = new URLSearchParams();
   const cleanTranscript = options.transcript?.trim();
-  if (validPassage !== null && cleanTranscript) {
+  if (cleanTranscript && isValidTranscriptId(cleanTranscript)) {
     params.set('transcript', cleanTranscript);
   }
   if (isSafeSearchReturnPath(options.returnTo)) {
@@ -439,6 +453,49 @@ function parseLinguisticEvidence(raw: unknown): LinguisticEvidence | null {
   };
 }
 
+function parseTranscriptSearchHit(raw: unknown): TranscriptSearchHit | null {
+  if (!isRecord(raw)) return null;
+  if (
+    typeof raw.transcriptId !== 'string'
+    || !isValidTranscriptId(raw.transcriptId.trim())
+    || !isTranscriptOrigin(raw.transcriptOrigin)
+    || !isTranscriptRole(raw.role)
+    || typeof raw.sourceName !== 'string'
+    || typeof raw.excerpt !== 'string'
+  ) {
+    return null;
+  }
+  let generation: string | null;
+  if (raw.transcriptOrigin === 'local_ai_draft') {
+    if (typeof raw.generation !== 'string' || !raw.generation.trim()) return null;
+    generation = raw.generation.trim();
+  } else {
+    if (raw.generation !== null && raw.generation !== undefined) return null;
+    generation = null;
+  }
+  if (raw.matchedPassage !== undefined) {
+    if (typeof raw.matchedPassage !== 'number' || !Number.isSafeInteger(raw.matchedPassage) || raw.matchedPassage < 1) {
+      return null;
+    }
+  }
+  let linguisticEvidence: LinguisticEvidence | undefined;
+  if (raw.linguisticEvidence !== undefined) {
+    const parsedEvidence = parseLinguisticEvidence(raw.linguisticEvidence);
+    if (!parsedEvidence) return null;
+    linguisticEvidence = parsedEvidence;
+  }
+  return {
+    transcriptId: raw.transcriptId.trim(),
+    transcriptOrigin: raw.transcriptOrigin,
+    generation,
+    role: raw.role,
+    sourceName: raw.sourceName,
+    excerpt: raw.excerpt,
+    ...(raw.matchedPassage !== undefined ? { matchedPassage: raw.matchedPassage } : {}),
+    ...(linguisticEvidence !== undefined ? { linguisticEvidence } : {}),
+  };
+}
+
 function parseSearchResultItem(raw: unknown): SearchResult | null {
   if (!isRecord(raw)) return null;
   if (
@@ -465,6 +522,33 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
     }
     matchedTranscriptId = trimmedTranscriptId;
   }
+  let matchedTranscriptOrigin: TranscriptOrigin | undefined;
+  if (raw.matchedTranscriptOrigin !== undefined) {
+    if (!isTranscriptOrigin(raw.matchedTranscriptOrigin)) return null;
+    matchedTranscriptOrigin = raw.matchedTranscriptOrigin;
+  }
+  let matchedTranscriptGeneration: string | null | undefined;
+  if (raw.matchedTranscriptGeneration !== undefined) {
+    if (raw.matchedTranscriptGeneration !== null && typeof raw.matchedTranscriptGeneration !== 'string') {
+      return null;
+    }
+    matchedTranscriptGeneration = raw.matchedTranscriptGeneration;
+  }
+  let matchedTranscriptRole: TranscriptRole | undefined;
+  if (raw.matchedTranscriptRole !== undefined) {
+    if (!isTranscriptRole(raw.matchedTranscriptRole)) return null;
+    matchedTranscriptRole = raw.matchedTranscriptRole;
+  }
+  let transcriptHits: TranscriptSearchHit[] | undefined;
+  if (raw.transcriptHits !== undefined) {
+    if (!Array.isArray(raw.transcriptHits)) return null;
+    transcriptHits = [];
+    for (const item of raw.transcriptHits) {
+      const parsedHit = parseTranscriptSearchHit(item);
+      if (!parsedHit) return null;
+      transcriptHits.push(parsedHit);
+    }
+  }
   let linguisticEvidence: LinguisticEvidence | undefined;
   if (raw.linguisticEvidence !== undefined) {
     const parsedEvidence = parseLinguisticEvidence(raw.linguisticEvidence);
@@ -480,6 +564,10 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
     matchedIn: raw.matchedIn,
     ...(raw.matchedPassage !== undefined ? { matchedPassage: raw.matchedPassage } : {}),
     ...(matchedTranscriptId !== undefined ? { matchedTranscriptId } : {}),
+    ...(matchedTranscriptOrigin !== undefined ? { matchedTranscriptOrigin } : {}),
+    ...(matchedTranscriptGeneration !== undefined ? { matchedTranscriptGeneration } : {}),
+    ...(matchedTranscriptRole !== undefined ? { matchedTranscriptRole } : {}),
+    ...(transcriptHits !== undefined ? { transcriptHits } : {}),
     ...(linguisticEvidence !== undefined ? { linguisticEvidence } : {}),
   };
 }
@@ -525,6 +613,8 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     || !isTranscriptOrigin(raw.origin)
     || typeof raw.transcriptId !== 'string'
     || !isValidTranscriptId(raw.transcriptId.trim())
+    || (raw.transcriptGeneration !== undefined && raw.transcriptGeneration !== null && typeof raw.transcriptGeneration !== 'string')
+    || (raw.transcriptRole !== undefined && !isTranscriptRole(raw.transcriptRole))
     || !isStringArray(raw.ages)
     || (raw.inferredAge !== null && typeof raw.inferredAge !== 'string')
     || typeof raw.passageNumber !== 'number' || !Number.isSafeInteger(raw.passageNumber) || raw.passageNumber < 1
@@ -536,7 +626,7 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
   ) {
     return null;
   }
-  return {
+  const row: ConcordanceRow = {
     sessionId: raw.sessionId,
     sessionSlug: raw.sessionSlug,
     sessionTitle: raw.sessionTitle,
@@ -552,6 +642,13 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     match: raw.match,
     rightContext: raw.rightContext,
   };
+  if (raw.transcriptGeneration !== undefined) {
+    row.transcriptGeneration = raw.transcriptGeneration;
+  }
+  if (raw.transcriptRole !== undefined) {
+    row.transcriptRole = raw.transcriptRole;
+  }
+  return row;
 }
 
 /**

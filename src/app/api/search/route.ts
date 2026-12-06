@@ -71,6 +71,10 @@ function parseSearchBody(body: unknown): { ok: true; request: SearchRequest } | 
     if (!isLinguisticSpeaker(input.speaker)) return { ok: false, error: 'Invalid speaker scope.' };
     request.speaker = input.speaker;
   }
+  if (input.widened !== undefined) {
+    if (typeof input.widened !== 'boolean') return { ok: false, error: 'Invalid widened search flag.' };
+    request.widened = input.widened;
+  }
 
   return { ok: true, request };
 }

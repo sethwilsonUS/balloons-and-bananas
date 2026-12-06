@@ -97,6 +97,7 @@ export interface SearchRequest {
   sort?: SearchSort;
   marker?: LinguisticMarkerId | '';
   speaker?: LinguisticSpeaker;
+  widened?: boolean;
 }
 export interface ConcordanceRequest {
   query?: string;
@@ -108,6 +109,7 @@ export interface ConcordanceRequest {
   pageSize?: ConcordancePageSize;
   marker?: LinguisticMarkerId | '';
   speaker?: LinguisticSpeaker;
+  widened?: boolean;
 }
 export interface ConcordanceRow {
   sessionId: string;
@@ -116,6 +118,8 @@ export interface ConcordanceRow {
   sourceName: string;
   origin: TranscriptOrigin;
   transcriptId: string;
+  transcriptGeneration?: string | null;
+  transcriptRole?: TranscriptRole;
   ages: string[];
   inferredAge: string | null;
   /** 1-based transcript passage number (`#p<N>`). */
@@ -139,6 +143,17 @@ export interface LinguisticEvidence {
   count: number;
   examples: Array<{ passageIndex: number; text: string; speaker?: string; start?: number | null }>;
 }
+export interface TranscriptSearchHit {
+  transcriptId: string;
+  transcriptOrigin: TranscriptOrigin;
+  generation: string | null;
+  role: TranscriptRole;
+  sourceName: string;
+  excerpt: string;
+  /** 1-based transcript passage number when a specific passage matched. */
+  matchedPassage?: number;
+  linguisticEvidence?: LinguisticEvidence;
+}
 export interface SearchResult {
   session: SessionCard;
   excerpt: string;
@@ -147,6 +162,14 @@ export interface SearchResult {
   matchedPassage?: number;
   /** Transcript ID targeted by `matchedPassage` or `linguisticEvidence`. */
   matchedTranscriptId?: string;
+  /** Origin of `matchedTranscriptId`. */
+  matchedTranscriptOrigin?: TranscriptOrigin;
+  /** Generation of `matchedTranscriptId` (e.g. `v1`, `v2`), or null. */
+  matchedTranscriptGeneration?: string | null;
+  /** Role of `matchedTranscriptId`. */
+  matchedTranscriptRole?: TranscriptRole;
+  /** Per-transcript hits grouped under this session when widened search is active. */
+  transcriptHits?: TranscriptSearchHit[];
   linguisticEvidence?: LinguisticEvidence;
 }
 export interface SearchResponse { results: SearchResult[]; total: number; page: number; pages: number; pageSize: SearchPageSize }
