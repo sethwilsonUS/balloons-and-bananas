@@ -1,6 +1,7 @@
 import { isTranscriptOrigin, isTranscriptRole } from './results-view';
 import { deriveSessionSlug, isValidSessionSlug, isValidTranscriptId, normalizeSlugToken } from './sessions';
 import { ARCHIVE_NAME } from './site';
+import { isAiSpeakerDisplayLabel, parseTranscriptV2Metadata } from './v2-disclosures';
 import type {
   ArchiveAsset,
   ArchiveData,
@@ -14,6 +15,7 @@ import type {
   SourceFile,
   TranscriptOrigin,
   TranscriptRole,
+  TranscriptV2Metadata,
 } from './types';
 
 export interface StoredSessionTranscript {
@@ -21,10 +23,12 @@ export interface StoredSessionTranscript {
   transcriptOrigin: TranscriptOrigin;
   generation?: string | null;
   role: TranscriptRole;
+  isDefault?: boolean;
   sourceName: string;
   sources: SourceFile[];
   passages: Passage[];
   sourceSha256: string;
+  v2?: TranscriptV2Metadata;
 }
 
 /**
@@ -173,25 +177,49 @@ function parseMoment(raw: unknown): Moment | null {
   };
 }
 
-function parsePassage(raw: unknown): Passage | null {
+function parsePassage(
+  raw: unknown,
+  context: { origin?: TranscriptOrigin; generation?: string | null } = {},
+): Passage | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.text !== 'string') return null;
   const start = parseNullableFiniteNumber(raw.start);
   const end = parseNullableFiniteNumber(raw.end);
   if (!start.ok || !end.ok) return null;
   if (raw.speaker !== undefined && typeof raw.speaker !== 'string') return null;
+  if (raw.speakerKind !== undefined && raw.speakerKind !== 'source' && raw.speakerKind !== 'ai') {
+    return null;
+  }
+  if (context.origin === 'local_ai_draft') {
+    if (context.generation === 'v1') {
+      if (raw.speaker !== undefined || raw.speakerKind !== undefined) return null;
+    } else {
+      if (raw.speaker !== undefined && !isAiSpeakerDisplayLabel(raw.speaker)) {
+        return null;
+      }
+      if (raw.speakerKind !== undefined && raw.speakerKind !== 'ai') {
+        return null;
+      }
+    }
+  } else if (context.origin && raw.speakerKind !== undefined && raw.speakerKind !== 'source') {
+    return null;
+  }
   const passage: Passage = { text: raw.text };
   if (start.value !== undefined) passage.start = start.value;
   if (end.value !== undefined) passage.end = end.value;
   if (raw.speaker !== undefined) passage.speaker = raw.speaker;
+  if (raw.speakerKind !== undefined) passage.speakerKind = raw.speakerKind;
   return passage;
 }
 
-function parsePassageArray(raw: unknown): Passage[] | null {
+function parsePassageArray(
+  raw: unknown,
+  context: { origin?: TranscriptOrigin; generation?: string | null } = {},
+): Passage[] | null {
   if (!Array.isArray(raw)) return null;
   const result: Passage[] = [];
   for (const item of raw) {
-    const parsed = parsePassage(item);
+    const parsed = parsePassage(item, context);
     if (!parsed) return null;
     result.push(parsed);
   }
@@ -210,25 +238,41 @@ function parseSessionTranscript(raw: unknown): SessionTranscript | null {
   ) {
     return null;
   }
+  if (raw.isDefault !== undefined) {
+    if (typeof raw.isDefault !== 'boolean') return null;
+    if (raw.isDefault && (raw.role === 'evaluation' || raw.role === 'comparison')) {
+      return null;
+    }
+  }
+  let generation: string | null = null;
   if (raw.transcriptOrigin === 'local_ai_draft') {
     if (typeof raw.generation !== 'string' || !raw.generation.trim()) return null;
+    generation = raw.generation.trim();
   } else if (raw.generation !== undefined && raw.generation !== null) {
     return null;
   }
+  let v2: TranscriptV2Metadata | undefined;
+  if (raw.v2 !== undefined) {
+    if (raw.transcriptOrigin !== 'local_ai_draft' || generation !== 'v2') {
+      return null;
+    }
+    const parsedV2 = parseTranscriptV2Metadata(raw.v2, { role: raw.role });
+    if (!parsedV2) return null;
+    v2 = parsedV2;
+  }
   const sources = parseSourceFileArray(raw.sources);
-  const passages = parsePassageArray(raw.passages);
+  const passages = parsePassageArray(raw.passages, { origin: raw.transcriptOrigin, generation });
   if (!sources || !passages) return null;
   return {
     id: raw.id,
     transcriptOrigin: raw.transcriptOrigin,
-    generation: raw.transcriptOrigin === 'local_ai_draft' && typeof raw.generation === 'string'
-      ? raw.generation.trim()
-      : null,
+    generation,
     role: raw.role,
     sourceName: raw.sourceName,
     sources,
     passages,
     sourceSha256: raw.sourceSha256,
+    ...(v2 !== undefined ? { v2 } : {}),
   };
 }
 
@@ -370,6 +414,12 @@ function mapStoredSession(raw: unknown): { session: Session; explicitSlug: boole
     ) {
       throw new Error('Archive format mismatch');
     }
+    if (
+      parsedTranscripts.some(transcript => transcript.role === 'evaluation')
+      && !parsedTranscripts.some(transcript => transcript.transcriptOrigin === 'archived_research')
+    ) {
+      throw new Error('Archive format mismatch');
+    }
     transcripts = parsedTranscripts;
     defaultTranscriptId = raw.defaultTranscriptId;
     originalTranscriptId = raw.originalTranscriptId;
@@ -388,12 +438,12 @@ function mapStoredSession(raw: unknown): { session: Session; explicitSlug: boole
     ) {
       throw new Error('Archive format mismatch');
     }
+    const meta = defaultLegacyTranscriptMetadata(raw.origin);
     const sources = parseSourceFileArray(raw.sources);
-    const passages = parsePassageArray(raw.transcript);
+    const passages = parsePassageArray(raw.transcript, { origin: raw.origin, generation: meta.generation });
     if (!sources || !passages) {
       throw new Error('Archive format mismatch');
     }
-    const meta = defaultLegacyTranscriptMetadata(raw.origin);
     const legacyTranscript: SessionTranscript = {
       id: meta.id,
       transcriptOrigin: raw.origin,

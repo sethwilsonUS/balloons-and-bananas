@@ -14,12 +14,16 @@ export default function SessionCatalogRecord({ session }: { session: Session }) 
   const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
   const isMultiTranscript = session.transcripts.length > 1;
 
+  const hasEvaluationExhibit = session.transcripts.some(t => t.role === 'evaluation');
   const transcriptDetails = isMultiTranscript
     ? [
         activeTranscript.generation ? `Generation ${activeTranscript.generation}` : null,
-        formatTranscriptRoleLabel(activeTranscript.role),
+        activeTranscript.role === 'evaluation'
+          ? 'evaluation exhibit (never default)'
+          : formatTranscriptRoleLabel(activeTranscript.role),
         activeTranscript.id === session.defaultTranscriptId ? 'default' : null,
         activeTranscript.id === session.originalTranscriptId ? 'original' : null,
+        hasEvaluationExhibit && activeTranscript.role !== 'evaluation' ? 'includes evaluation exhibit' : null,
         `${session.transcripts.length} transcripts`,
       ]
         .filter(Boolean)

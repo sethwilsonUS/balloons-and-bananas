@@ -538,5 +538,257 @@ class MultiTranscriptImporterTests(unittest.TestCase):
         )
 
 
+class V2ContractImporterTests(unittest.TestCase):
+    def _write_triple(
+        self,
+        base_dir: Path,
+        *,
+        role: str = 'primary',
+        stem: str = '010514',
+        rel_stem: str = '0wav/010514',
+        inferred_age: str | None = '1;05.14',
+        inside_range: bool = True,
+        model_kind: str = 'fine_tuned',
+        utt_code: str = 'AIC',
+        utt_label: str = 'Child',
+        utt_readable: str = 'Child (AI label)',
+        is_default: bool | None = None,
+        review_status: str = 'unreviewed_evaluated_ai',
+        accuracy: dict | None = None,
+        base_caveat: str | None = None,
+        evaluation_exhibit: dict | None = None,
+        extra_chat_line: str | None = None,
+        corrupt_chat_sha: bool = False,
+    ) -> tuple[Path, Path, Path]:
+        import hashlib
+        import json
+
+        role_dir = base_dir / role
+        chat_path = role_dir / f'{rel_stem}.cha'
+        txt_path = role_dir / f'{rel_stem}.txt'
+        json_path = role_dir / f'{rel_stem}.json'
+        chat_path.parent.mkdir(parents=True, exist_ok=True)
+
+        chat_lines = [
+            '@UTF8',
+            '@Begin',
+            '@Languages:\teng',
+            '@Participants:\tAIC Child_AI Target_Child , AIF Father_AI Father , AIO Other_AI Participant , AIU Unknown_AI Unidentified',
+            f'@ID:\teng|sethlang-v2|AIC|{inferred_age or ""}||||Target_Child|||',
+            '@ID:\teng|sethlang-v2|AIF|||||Father|||',
+            '@ID:\teng|sethlang-v2|AIO|||||Participant|||',
+            '@ID:\teng|sethlang-v2|AIU|||||Unidentified|||',
+            f'@Media:\t{stem}, audio',
+            f'*{utt_code}:\thold the red kite ! \x150_2500\x15',
+        ]
+        if extra_chat_line:
+            chat_lines.append(extra_chat_line)
+        chat_lines.append('@End')
+        chat_text = '\n'.join(chat_lines) + '\n'
+        chat_path.write_text(chat_text, encoding='utf-8')
+        chat_sha = hashlib.sha256(chat_text.encode('utf-8')).hexdigest()
+
+        txt_text = (
+            f'The Seth Tapes — v2 Evaluated AI Reading Copy ({stem})\n'
+            'TRANSCRIPT\n'
+            f'[1] 00:00:00.000-00:00:02.500 | {utt_readable}: hold the red kite\n'
+        )
+        txt_path.write_text(txt_text, encoding='utf-8')
+        txt_sha = hashlib.sha256(txt_text.encode('utf-8')).hexdigest()
+
+        sidecar = {
+            'schema_version': '1.0.0',
+            'generation': 'v2',
+            'transcript_origin': 'collection AI draft',
+            'transcript_role': role,
+            'review_status': review_status,
+            'recording': {
+                'stem': stem,
+                'rel_path': f'audio/{rel_stem}.wav',
+                'rel_stem': rel_stem,
+                'input_sha256': 'a' * 64,
+                'size_bytes': 1024,
+                'duration_ms': 2500,
+                'inferred_age': inferred_age,
+                'inferred_age_source': 'filename_inferred',
+                'inside_measured_age_range': inside_range,
+                'measured_age_min': '1;03.27',
+                'measured_age_max': '2;01.03',
+                'accuracy_measured_at_age': inside_range,
+            },
+            'routing': {
+                'selected_kind': model_kind,
+                'primary_kind': 'fine_tuned' if inside_range else 'base',
+                'router_status': 'synthetic_fixture',
+                'candidate_id': 'c1',
+                'hf_repo': 'openai/whisper-large-v3',
+                'model_revision': 'rev-1',
+                'adapter_revision': 'lora-v2' if model_kind == 'fine_tuned' else None,
+                'reason': 'Synthetic test.',
+            },
+            'models': {
+                'asr': {
+                    'variant': model_kind,
+                    'hf_repo': 'openai/whisper-large-v3',
+                    'revision': 'rev-1',
+                    'adapter_revision': 'lora-v2' if model_kind == 'fine_tuned' else None,
+                },
+            },
+            'provenance': {
+                'settings_hash': 'b' * 64,
+                'run_commit_sha': '0000000',
+                'outputs': {
+                    'chat_rel_path': f'{role}/{rel_stem}.cha',
+                    'chat_sha256': ('0' * 64) if corrupt_chat_sha else chat_sha,
+                    'readable_rel_path': f'{role}/{rel_stem}.txt',
+                    'readable_sha256': txt_sha,
+                },
+            },
+            'disclosures': {
+                'evaluated_ai_notice': 'EVALUATED AI TRANSCRIPT (collection AI draft, generation v2).',
+                'age_range_disclosure': (
+                    'Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.'
+                    if inside_range else 'Outside measured age range; accuracy not measured at this age.'
+                ),
+                'base_model_xxx_caveat': base_caveat,
+                'word_timings_unmeasured': True,
+                'word_timings_caveat': 'Word timings are unmeasured.',
+            },
+            'model_agreement': {
+                'status': 'computed',
+                'comparison_available': True,
+                'comparison_kind': 'v2_base_vs_finetuned',
+                'comparison_transcript_rel_path': 'comparison/0wav/010514.json',
+                'word_agreement': 0.85,
+                'character_agreement': 0.92,
+                'utterance_count_ratio': 1.0,
+                'note': 'Model agreement is a diagnostic of consistency, never evidence of accuracy.',
+            },
+            'per_session_metrics': {
+                'accuracy': accuracy,
+            },
+            'evaluation_exhibit': evaluation_exhibit,
+            'speaker_summary': {
+                'total_utterances': 1,
+                'counts': {'Child': 1, 'Father': 0, 'Other speaker': 0, 'Unknown speaker': 0},
+                'unknown_abstention_rate': 0.0,
+            },
+            'utterances': [
+                {
+                    'passage_number': 1,
+                    'start_ms': 0,
+                    'end_ms': 2500,
+                    'duration_ms': 2500,
+                    'text': 'hold the red kite',
+                    'terminator': '!',
+                    'raw_asr_text': 'hold the red kite!',
+                    'contains_xxx': False,
+                    'contains_c': False,
+                    'ai_speaker_label': utt_label,
+                    'readable_speaker_label': utt_readable,
+                    'chat_participant_code': utt_code,
+                    'speaker_confidence': 0.96,
+                    'speaker_probabilities': {'Child': 0.96, 'Father': 0.02, 'Other': 0.02},
+                    'speaker_abstained': False,
+                    'abstention_reason': None,
+                    'overlap_ratio': 0.0,
+                    'segment_source': 'synthetic',
+                    'word_timings_unmeasured': True,
+                    'word_timings': [{'word': 'hold', 'start_ms': 0, 'end_ms': 400, 'unmeasured': True}],
+                },
+            ],
+        }
+        if is_default is not None:
+            sidecar['is_default'] = is_default
+        json_path.write_text(json.dumps(sidecar, indent=2), encoding='utf-8')
+        return chat_path, txt_path, json_path
+
+    def test_web_reading_context_explains_v2_generations_gates_and_cloud_staging(self) -> None:
+        ctx = IMPORTER.WEB_READING_CONTEXT
+        self.assertIn('Generation v1', ctx)
+        self.assertIn('generated locally', ctx)
+        self.assertIn('Generation v2', ctx)
+        self.assertIn('Google Colab GPUs', ctx)
+        self.assertIn('1;03.27–2;01.03', ctx)
+        self.assertIn('accuracy not measured at this age', ctx)
+        self.assertIn('model agreement', ctx.lower())
+        self.assertIn('evaluation transcripts', ctx.lower())
+
+    def test_ingest_v2_triple_succeeds_and_strips_word_timings(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            v2_dir = Path(tmp) / 'transcripts-v2'
+            acc = {
+                'source_split': 'locked_test',
+                'gate_report_path': 'tools/v2/reports/locked-test-gate-report.json',
+                'wer': {'estimate': 0.14, 'ci_95': [0.11, 0.17]},
+                'cer': {'estimate': 0.07, 'ci_95': [0.05, 0.09]},
+                'speaker_precision': {
+                    'Child': {'estimate': 0.96, 'ci_95': [0.94, 0.98]},
+                    'Father': {'estimate': 0.95, 'ci_95': [0.93, 0.97]},
+                },
+                'utterance_timing_f1': {'estimate': 0.88, 'ci_95': [0.85, 0.91], 'tolerance_ms': 500},
+            }
+            self._write_triple(v2_dir, role='primary', accuracy=acc)
+            self._write_triple(
+                v2_dir,
+                role='evaluation',
+                stem='010922',
+                rel_stem='0wav/010922',
+                inferred_age='1;09.22',
+                inside_range=True,
+                accuracy=acc,
+                evaluation_exhibit={
+                    'is_evaluation_exhibit': True,
+                    'never_default': True,
+                    'locked_test_day': '010922',
+                    'archived_transcript_path': 'transcripts/010922.cha',
+                },
+            )
+            records = IMPORTER.discover_v2_records(Path(tmp), v2_dir=v2_dir)
+            self.assertEqual(len(records), 2)
+            primary = next(r for r in records if r['role'] == 'primary')
+            self.assertEqual(primary['passages'][0]['speaker'], 'Child · AI label')
+            self.assertEqual(primary['passages'][0]['speakerKind'], 'ai')
+            self.assertNotIn('word_timings', primary['passages'][0])
+            self.assertEqual(primary['v2_metadata']['accuracy']['wer']['estimate'], 0.14)
+
+    def test_ingest_v2_triple_refuses_default_evaluation_source_codes_and_contract_violations(self) -> None:
+        import tempfile
+
+        cases = [
+            ('eval marked is_default=True', dict(
+                role='evaluation', is_default=True,
+                evaluation_exhibit={'is_evaluation_exhibit': True, 'never_default': True, 'locked_test_day': '010514', 'archived_transcript_path': 'transcripts/010514.cha'},
+            )),
+            ('source speaker CHI in sidecar', dict(utt_code='CHI', utt_label='CHI', utt_readable='Child (CHI)')),
+            ('source speaker FAT in minimal CHAT', dict(extra_chat_line='*FAT:\thello . \x152500_3500\x15')),
+            ('dependent %mor tier in minimal CHAT', dict(extra_chat_line='%mor:\tv|hold det:art|the n|kite .')),
+            ('accuracy claimed outside measured range', dict(
+                inferred_age='2;08.10', inside_range=False, model_kind='base',
+                base_caveat='Base model cannot emit xxx.',
+                accuracy={'source_split': 'locked_test', 'wer': {'estimate': 0.2, 'ci_95': [0.1, 0.3]}, 'cer': {'estimate': 0.1, 'ci_95': [0.05, 0.15]}, 'speaker_precision': {'Child': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}, 'Father': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}}, 'utterance_timing_f1': {'estimate': 0.8, 'ci_95': [0.75, 0.85], 'tolerance_ms': 500}},
+            )),
+            ('base model missing xxx caveat', dict(inferred_age='2;08.10', inside_range=False, model_kind='base', base_caveat=None)),
+            ('forbidden ADR 0004 review status', dict(review_status='verified')),
+            ('chat sha256 mismatch', dict(corrupt_chat_sha=True)),
+        ]
+        for label, kwargs in cases:
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as tmp:
+                    v2_dir = Path(tmp) / 'transcripts-v2'
+                    chat_p, txt_p, json_p = self._write_triple(v2_dir, **kwargs)
+                    with self.assertRaises(SystemExit):
+                        IMPORTER.ingest_v2_triple(
+                            role=kwargs.get('role', 'primary'),
+                            rel_stem='0wav/010514',
+                            v2_rel_prefix='transcripts-v2',
+                            chat_path=chat_p,
+                            readable_path=txt_p,
+                            sidecar_path=json_p,
+                        )
+
+
 if __name__ == '__main__':
     unittest.main()

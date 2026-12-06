@@ -1,0 +1,241 @@
+{
+  "schema_version": "1.0.0",
+  "generation": "v2",
+  "transcript_origin": "collection AI draft",
+  "transcript_role": "evaluation",
+  "review_status": "unreviewed_evaluated_ai",
+  "recording": {
+    "stem": "010922",
+    "rel_path": "audio/0wav/010922.wav",
+    "rel_stem": "0wav/010922",
+    "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "size_bytes": 1024,
+    "duration_ms": 12000,
+    "inferred_age": "1;09.22",
+    "inferred_age_source": "filename_inferred",
+    "inside_measured_age_range": true,
+    "measured_age_min": "1;03.27",
+    "measured_age_max": "2;01.03",
+    "accuracy_measured_at_age": true
+  },
+  "routing": {
+    "selected_kind": "fine_tuned",
+    "primary_kind": "fine_tuned",
+    "router_status": "synthetic_fixture",
+    "candidate_id": "whisper-large-v3-fine_tuned",
+    "hf_repo": "openai/whisper-large-v3",
+    "model_revision": "synthetic-rev-001",
+    "adapter_revision": "synthetic-lora-v2",
+    "reason": "Synthetic fixture routing for browser and accessibility testing."
+  },
+  "models": {
+    "asr": {
+      "variant": "fine_tuned",
+      "hf_repo": "openai/whisper-large-v3",
+      "revision": "synthetic-rev-001",
+      "adapter_revision": "synthetic-lora-v2"
+    }
+  },
+  "provenance": {
+    "settings_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run_commit_sha": "0000000",
+    "outputs": {
+      "chat_rel_path": "evaluation/0wav/010922.cha",
+      "chat_sha256": "852bd5e4e7c72685fc6ae434ad3ad6fc37e56cc4c5732d5c8032831e7bf4ae10",
+      "readable_rel_path": "evaluation/0wav/010922.txt",
+      "readable_sha256": "4cc0fd0563286fa3c99fe4604a9e8a08c640afa70921300295526b94bb213680"
+    }
+  },
+  "disclosures": {
+    "evaluated_ai_notice": "EVALUATED AI TRANSCRIPT (collection AI draft, generation v2): Unreviewed machine transcription and AI speaker attribution (ADR 0004).",
+    "age_range_disclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+    "base_model_xxx_caveat": null,
+    "word_timings_unmeasured": true,
+    "word_timings_caveat": "Word-level timings are unmeasured (ADR 0013)."
+  },
+  "model_agreement": {
+    "status": "not_applicable",
+    "comparison_available": false,
+    "comparison_role": null,
+    "comparison_transcript_rel_path": null,
+    "word_agreement": null,
+    "character_agreement": null,
+    "utterance_count_ratio": null,
+    "note": "Model agreement is a diagnostic of consistency, never evidence of accuracy."
+  },
+  "per_session_metrics": {
+    "measured_age_range": {
+      "status": "measured",
+      "inside": true,
+      "min_age": "1;03.27",
+      "max_age": "2;01.03",
+      "inferred_age": "1;09.22",
+      "disclosure": "Inside measured age range (1;03.27–2;01.03)."
+    },
+    "accuracy": {
+      "source_split": "locked_test",
+      "gate_report_path": "tools/v2/reports/locked-test-gate-report.json",
+      "wer": {
+        "estimate": 0.142,
+        "ci_95": [
+          0.118,
+          0.169
+        ]
+      },
+      "cer": {
+        "estimate": 0.075,
+        "ci_95": [
+          0.061,
+          0.092
+        ]
+      },
+      "speaker_precision": {
+        "Child": {
+          "estimate": 0.964,
+          "ci_95": [
+            0.948,
+            0.979
+          ]
+        },
+        "Father": {
+          "estimate": 0.958,
+          "ci_95": [
+            0.939,
+            0.974
+          ]
+        }
+      },
+      "utterance_timing_f1": {
+        "estimate": 0.881,
+        "ci_95": [
+          0.854,
+          0.906
+        ],
+        "tolerance_ms": 500
+      }
+    },
+    "model_agreement": null
+  },
+  "evaluation_exhibit": {
+    "is_evaluation_exhibit": true,
+    "never_default": true,
+    "locked_test_day": "010922",
+    "archived_transcript_path": "010922.cha"
+  },
+  "speaker_summary": {
+    "total_utterances": 4,
+    "counts": {
+      "Child": 1,
+      "Father": 1,
+      "Other speaker": 1,
+      "Unknown speaker": 1
+    },
+    "unknown_abstention_rate": 0.25
+  },
+  "utterances": [
+    {
+      "passage_number": 1,
+      "start_ms": 0,
+      "end_ms": 3000,
+      "duration_ms": 3000,
+      "text": "wind the tin carousel",
+      "terminator": "!",
+      "raw_asr_text": "wind the tin carousel!",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Child",
+      "readable_speaker_label": "Child (AI label)",
+      "chat_participant_code": "AIC",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.96,
+        "Father": 0.02,
+        "Other": 0.02
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 2,
+      "start_ms": 3000,
+      "end_ms": 7000,
+      "duration_ms": 4000,
+      "text": "count the painted horses with me",
+      "terminator": ".",
+      "raw_asr_text": "count the painted horses with me.",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Father",
+      "readable_speaker_label": "Father (AI label)",
+      "chat_participant_code": "AIF",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.02,
+        "Father": 0.96,
+        "Other": 0.02
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 3,
+      "start_ms": 7000,
+      "end_ms": 10000,
+      "duration_ms": 3000,
+      "text": "hear the music box chime",
+      "terminator": "?",
+      "raw_asr_text": "hear the music box chime?",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Other speaker",
+      "readable_speaker_label": "Other speaker (AI label)",
+      "chat_participant_code": "AIO",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.02,
+        "Father": 0.02,
+        "Other": 0.96
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 4,
+      "start_ms": 10000,
+      "end_ms": 12000,
+      "duration_ms": 2000,
+      "text": "xxx copper rattle@c",
+      "terminator": ".",
+      "raw_asr_text": "xxx copper rattle@c.",
+      "contains_xxx": true,
+      "contains_c": true,
+      "ai_speaker_label": "Unknown speaker",
+      "readable_speaker_label": "Unknown speaker",
+      "chat_participant_code": "AIU",
+      "speaker_confidence": 0.72,
+      "speaker_probabilities": {
+        "Child": 0.34,
+        "Father": 0.33,
+        "Other": 0.33
+      },
+      "speaker_abstained": true,
+      "abstention_reason": "below_calibrated_threshold",
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    }
+  ]
+}

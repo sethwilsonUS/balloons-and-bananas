@@ -250,23 +250,31 @@ test('transcript timestamps are plain text, nothing in the transcript seeks or p
 });
 
 test('previous and next session links step through canonical age order with session IDs and labelled ages', async ({ page }) => {
-  // Canonical fixture order: 010815 (1;08.15) -> 020110-tb (2;01.10) -> 020604-local (2;06.04 inferred) -> 020912-pinwheel (2;09.12 inferred) -> 011103 (unaged)
+  // Canonical fixture order: 010514-kite (1;05.14 inferred) -> 010815 (1;08.15) -> 010922 (1;09.22) -> 020110-tb (2;01.10) -> 020604-local (2;06.04 inferred) -> 020912-pinwheel (2;09.12 inferred) -> 011103 (unaged)
+  await page.goto('/sessions/010514-kite');
+  const nav0 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
+  await expect(nav0.locator('.session-step-prev')).toHaveCount(0);
+  await expect(nav0.locator('.session-step-next')).toHaveAttribute('href', '/sessions/010815');
+
   await page.goto('/sessions/010815');
   const nav1 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
-  await expect(nav1.locator('.session-step-prev')).toHaveCount(0);
+  await expect(nav1.locator('.session-step-prev')).toHaveAttribute('href', '/sessions/010514-kite');
   const next1 = nav1.locator('.session-step-next');
-  await expect(next1).toHaveAttribute('href', '/sessions/020110-tb');
-  await expect(next1).toContainText('020110-tb');
-  await expect(next1).toContainText('2 years, 1 month, 10 days (2;01.10)');
+  await expect(next1).toHaveAttribute('href', '/sessions/010922');
+  await expect(next1).toContainText('010922');
+  await expect(next1).toContainText('1 year, 9 months, 22 days (1;09.22)');
 
   await next1.click();
+  await expect(page).toHaveURL(/\/sessions\/010922$/);
+  await expect(page.locator('.session-step-next')).toHaveAttribute('href', '/sessions/020110-tb');
+  await page.locator('.session-step-next').click();
   await expect(page).toHaveURL(/\/sessions\/020110-tb$/);
   const nav2 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
   const prev2 = nav2.locator('.session-step-prev');
   const next2 = nav2.locator('.session-step-next');
-  await expect(prev2).toHaveAttribute('href', '/sessions/010815');
-  await expect(prev2).toContainText('010815');
-  await expect(prev2).toContainText('1 year, 8 months, 15 days (1;08.15)');
+  await expect(prev2).toHaveAttribute('href', '/sessions/010922');
+  await expect(prev2).toContainText('010922');
+  await expect(prev2).toContainText('1 year, 9 months, 22 days (1;09.22)');
   await expect(next2).toHaveAttribute('href', '/sessions/020604-local');
   await expect(next2).toContainText('020604-local');
   await expect(next2).toContainText('2 years, 6 months, 4 days');
@@ -275,7 +283,7 @@ test('previous and next session links step through canonical age order with sess
 
   // Sticky nav also includes Previous / Next links with session ID and labelled age.
   const stickyNav = page.getByRole('navigation', { name: 'In this session' });
-  await expect(stickyNav.getByRole('link', { name: /Previous session: 010815, 1 year, 8 months, 15 days \(1;08\.15\)/ })).toHaveAttribute('href', '/sessions/010815');
+  await expect(stickyNav.getByRole('link', { name: /Previous session: 010922, 1 year, 9 months, 22 days \(1;09\.22\)/ })).toHaveAttribute('href', '/sessions/010922');
   await expect(stickyNav.getByRole('link', { name: /Next session: 020604-local, 2 years, 6 months, 4 days \(2;06\.04, inferred from filename\)/ })).toHaveAttribute('href', '/sessions/020604-local');
 
   // Verify zero nested links anywhere on the page
@@ -317,11 +325,12 @@ test('sticky In this session nav keeps targets uncovered, resolves safe Back to 
   await expect(stickyNav).toBeVisible();
 
   const navLinks = stickyNav.locator('a');
-  await expect(navLinks).toHaveCount(5);
+  await expect(navLinks).toHaveCount(6);
   await expect(stickyNav.getByRole('link', { name: 'Guide' })).toHaveAttribute('href', '#guide');
   await expect(stickyNav.getByRole('link', { name: 'Moments' })).toHaveAttribute('href', '#moments');
   await expect(stickyNav.getByRole('link', { name: 'Transcript' })).toHaveAttribute('href', '#transcript');
-  await expect(stickyNav.getByRole('link', { name: /Next session: 020110-tb, 2 years, 1 month, 10 days \(2;01\.10\)/ })).toHaveAttribute('href', '/sessions/020110-tb');
+  await expect(stickyNav.getByRole('link', { name: /Previous session: 010514-kite, 1 year, 5 months, 14 days \(1;05\.14, inferred from filename\)/ })).toHaveAttribute('href', '/sessions/010514-kite');
+  await expect(stickyNav.getByRole('link', { name: /Next session: 010922, 1 year, 9 months, 22 days \(1;09\.22\)/ })).toHaveAttribute('href', '/sessions/010922');
   await expect(stickyNav.getByRole('link', { name: 'Back to results' })).toHaveAttribute('href', '/sessions');
 
   // Clicking sticky nav jump links lands below the sticky nav bar without occlusion

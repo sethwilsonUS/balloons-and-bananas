@@ -32,6 +32,15 @@ test('invented fixture archive is valid v1 stored archive covering all required 
   assert.ok(multi && multi.transcripts.length === 2, 'Expected invented two-transcript session in fixture');
   assert.equal(multi.originalTranscriptId, 'v1');
   assert.equal(multi.defaultTranscriptId, 'v2-primary');
+
+  // Ticket 56 v2 scenarios: evaluation exhibit, inside vs outside measured age range, comparison + model agreement, base caveat
+  const carousel = data.sessions.find(session => session.id === 'fixture-010922-carousel');
+  assert.ok(carousel && carousel.transcripts.some(t => t.role === 'evaluation'));
+  assert.equal(carousel.defaultTranscriptId, 'archived-research');
+  const kite = data.sessions.find(session => session.id === 'fixture-010514-kite');
+  assert.ok(kite && kite.transcripts.length === 3);
+  assert.equal(kite.defaultTranscriptId, 'v2-primary');
+  assert.ok(kite.transcripts.some(t => t.role === 'comparison' && t.v2?.modelKind === 'base'));
   assert.ok(Array.isArray(data.documents) && data.documents.length >= 2);
   assert.ok(data.assets && typeof data.assets === 'object');
 

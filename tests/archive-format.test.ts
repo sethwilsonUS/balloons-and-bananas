@@ -81,7 +81,7 @@ test('parseStoredArchiveData maps unchanged stored archive.json v1 keys into glo
   const data = parseStoredArchiveData(raw);
   assert.equal(data.version, 1);
   assert.equal(data.sessions.length, (raw.entries as unknown[]).length);
-  assert.equal(data.sessions.length, 5);
+  assert.equal(data.sessions.length, 7);
 
   const submarine = data.sessions.find(session => session.id === 'fixture-020110-submarine');
   assert.ok(submarine);
@@ -125,12 +125,12 @@ test('parseStoredArchiveData maps unchanged stored archive.json v1 keys into glo
 
   const summary = buildCatalog(data);
   assert.deepEqual(summary.counts, {
-    sessions: 5,
+    sessions: 7,
     recordings: 3,
-    moments: 7,
-    original: 2,
+    moments: 9,
+    original: 3,
     talkbankAi: 1,
-    localAi: 2,
+    localAi: 3,
   });
 });
 
@@ -260,6 +260,45 @@ test('parseStoredArchiveData rejects malformed stored payloads and incomplete se
     { version: 1, generatedAt: '', entries: [], documents: [{ id: 'd1', title: 't', description: 'd', category: 'bad', assets: [] }], assets: {} },
     { version: 1, generatedAt: '', entries: [], documents: [], assets: { a1: { pathname: 'p', name: 'n', contentType: 't', bytes: 'bad', sha256: 's' } } },
     { version: 1, generatedAt: '', entries: [], documents: [], assets: null },
+    // Ticket 56: evaluation transcript cannot be marked isDefault, nor exist without archived_research
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript(),
+        validStoredTranscript({ id: 'v2-eval', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'evaluation', isDefault: true }),
+      ],
+      defaultTranscriptId: 'archived-research',
+      originalTranscriptId: 'archived-research',
+    })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v1', transcriptOrigin: 'local_ai_draft', generation: 'v1', role: 'primary' }),
+        validStoredTranscript({ id: 'v2-eval', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'evaluation' }),
+      ],
+      defaultTranscriptId: 'v1',
+      originalTranscriptId: 'v1',
+    })]),
+    // Ticket 56: source participant codes are refused on v2 AI transcripts, and v1 rejects speakers
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v2-primary', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary', passages: [{ text: 'hi', speaker: 'CHI' }] }),
+      ],
+      defaultTranscriptId: 'v2-primary',
+      originalTranscriptId: 'v2-primary',
+    })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v2-primary', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary', passages: [{ text: 'hi', speaker: 'Child (CHI, target child)' }] }),
+      ],
+      defaultTranscriptId: 'v2-primary',
+      originalTranscriptId: 'v2-primary',
+    })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v1', transcriptOrigin: 'local_ai_draft', generation: 'v1', role: 'primary', passages: [{ text: 'hi', speaker: 'Child · AI label' }] }),
+      ],
+      defaultTranscriptId: 'v1',
+      originalTranscriptId: 'v1',
+    })]),
   ]) {
     assert.throws(() => parseStoredArchiveData(invalid), /Archive format mismatch/);
   }
