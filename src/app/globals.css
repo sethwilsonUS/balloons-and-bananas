@@ -437,6 +437,7 @@ a.ai-badge:hover { color: var(--rust); }
 .concordance-empty-query p { max-width: var(--measure-reading); }
 .concordance-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-5); }
 .concordance-scroll { position: relative; overflow-x: auto; max-width: 100%; margin: var(--space-4) 0 var(--space-2); border-top: 1px solid var(--control-line); border-bottom: 1px solid var(--line); background: transparent; }
+.concordance-ai-caution { display: block; margin-top: var(--space-1); font-weight: 400; line-height: var(--leading-normal); }
 .concordance-scroll:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
 .concordance-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--ink); }
 .concordance-caption { caption-side: top; text-align: left; padding: var(--space-3) 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--reading); font-size: var(--text-sm); line-height: var(--leading-normal); }

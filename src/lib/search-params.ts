@@ -178,7 +178,9 @@ export function parseSearchUrlParams(
   const widened = rawWidened === '1' || rawWidened === 'true';
 
   const rawAiChild = readParam(params, 'aiChild')?.trim().toLowerCase() ?? '';
-  const aiChild = speaker === 'child' && (rawAiChild === '1' || rawAiChild === 'true');
+  const aiChild = (Boolean(marker) || view === 'concordance')
+    && speaker === 'child'
+    && (rawAiChild === '1' || rawAiChild === 'true');
 
   return {
     query,
@@ -255,7 +257,7 @@ export function serializeSearchUrlParams(
     params.set('widened', '1');
   }
 
-  if (state.aiChild && state.speaker === 'child') {
+  if (state.aiChild && state.speaker === 'child' && (Boolean(marker) || view === 'concordance')) {
     params.set('aiChild', '1');
   }
 
@@ -280,7 +282,7 @@ export function hasActiveSearchFilters(
     || state.origin
     || state.marker
     || (state.view === 'concordance' && state.speaker === 'child')
-    || (state.aiChild && (state.speaker ?? 'child') === 'child')
+    || ((Boolean(state.marker) || state.view === 'concordance') && state.aiChild && (state.speaker ?? 'child') === 'child')
     || state.ageMin !== undefined
     || state.ageMax !== undefined
     || state.widened,
@@ -302,7 +304,7 @@ export function searchRequestFromUrlState(state: SearchUrlState): SearchRequest 
   if (isValidAgeMonths(state.ageMin)) request.ageMin = state.ageMin;
   if (isValidAgeMonths(state.ageMax)) request.ageMax = state.ageMax;
   if (state.widened) request.widened = true;
-  if (state.aiChild && state.speaker === 'child') request.aiChild = true;
+  if (state.aiChild && state.speaker === 'child' && Boolean(state.marker)) request.aiChild = true;
   return request;
 }
 
@@ -319,7 +321,9 @@ export function concordanceRequestFromUrlState(state: SearchUrlState): Concordan
   if (isValidAgeMonths(state.ageMin)) request.ageMin = state.ageMin;
   if (isValidAgeMonths(state.ageMax)) request.ageMax = state.ageMax;
   if (state.widened) request.widened = true;
-  if (state.aiChild && state.speaker === 'child') request.aiChild = true;
+  if (state.aiChild && state.speaker === 'child' && (state.view === 'concordance' || Boolean(state.marker))) {
+    request.aiChild = true;
+  }
   return request;
 }
 
@@ -534,6 +538,8 @@ function parseTranscriptSearchHit(raw: unknown): TranscriptSearchHit | null {
   let linguisticChildScope: LinguisticChildScope | undefined;
   if (raw.linguisticChildScope !== undefined) {
     if (!isLinguisticChildScope(raw.linguisticChildScope) || !linguisticEvidence) return null;
+    if (raw.linguisticChildScope === 'source' && raw.transcriptOrigin !== 'archived_research') return null;
+    if (raw.linguisticChildScope === 'ai' && raw.transcriptOrigin === 'archived_research') return null;
     linguisticChildScope = raw.linguisticChildScope;
   }
   return {
@@ -611,6 +617,9 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
   let linguisticChildScope: LinguisticChildScope | undefined;
   if (raw.linguisticChildScope !== undefined) {
     if (!isLinguisticChildScope(raw.linguisticChildScope) || !linguisticEvidence) return null;
+    const effectiveOrigin = matchedTranscriptOrigin ?? session.origin;
+    if (raw.linguisticChildScope === 'source' && effectiveOrigin !== 'archived_research') return null;
+    if (raw.linguisticChildScope === 'ai' && effectiveOrigin === 'archived_research') return null;
     linguisticChildScope = raw.linguisticChildScope;
   }
   if ((raw.matchedPassage !== undefined || linguisticEvidence !== undefined) && !matchedTranscriptId) {
@@ -718,6 +727,8 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
   }
   if (raw.childScope !== undefined) {
     if (!isLinguisticChildScope(raw.childScope)) return null;
+    if (raw.childScope === 'source' && raw.origin !== 'archived_research') return null;
+    if (raw.childScope === 'ai' && (raw.origin === 'archived_research' || raw.speaker !== 'Child · AI label')) return null;
     row.childScope = raw.childScope;
   }
   return row;

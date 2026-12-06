@@ -4,11 +4,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { setTheme, waitForThemeSettled } from './helpers/theme';
 
-const SCREENSHOT_DIR = '/Users/sethwilson/.gemini/antigravity/brain/25bfe27d-6cae-4252-ab12-4ff3ed90c9d8/screenshots';
+const SCREENSHOT_DIR = process.env.V2_SCREENSHOT_DIR?.trim() || '';
 
 async function saveOptionalScreenshot(page: Page, testInfo: import('@playwright/test').TestInfo, filename: string) {
   await page.screenshot({ path: testInfo.outputPath(filename), fullPage: false });
-  if (process.env.SAVE_V2_SCREENSHOTS === '1') {
+  if (SCREENSHOT_DIR) {
     mkdirSync(SCREENSHOT_DIR, { recursive: true });
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, filename), fullPage: false });
   }
@@ -197,8 +197,17 @@ test('opt-in AI-attributed child speech excludes non-Child AI speakers, keeps co
   await expect(page.locator('table.concordance-table caption')).toContainText('Source child speech 1 matching passage across 1 session; AI-attributed child speech 2 matching passages across 2 sessions');
   await expect(page.locator('.ai-child-scope-panel')).toContainText('me want');
   await expect(page.locator('.ai-child-scope-panel')).toContainText('2;01.03');
+  await expect(page.locator('.concordance-ai-caution')).toHaveCount(2);
   await expect(page.locator('table.concordance-table tbody tr')).toHaveCount(3);
   await saveOptionalScreenshot(page, testInfo, 't58-concordance-on-light.png');
+
+  // Markerless Details view disables the opt-in checkbox until a marker is selected
+  await page.goto('/search');
+  await page.locator('details.linguistic-filters > summary').click();
+  await expect(page.getByLabel('Include AI-attributed child speech')).toBeDisabled();
+  await page.goto('/search?aiChild=1');
+  await expect(page.getByLabel('Include AI-attributed child speech')).not.toBeChecked();
+  await expect(page.locator('.search-status')).toHaveText('1–7 of 7 sessions');
 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 });

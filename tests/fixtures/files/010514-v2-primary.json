@@ -10,7 +10,7 @@
     "rel_stem": "0wav/010514",
     "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "size_bytes": 1024,
-    "duration_ms": 12000,
+    "duration_ms": 19000,
     "inferred_age": "1;05.14",
     "inferred_age_source": "filename_inferred",
     "inside_measured_age_range": true,
@@ -41,9 +41,9 @@
     "run_commit_sha": "0000000",
     "outputs": {
       "chat_rel_path": "primary/0wav/010514.cha",
-      "chat_sha256": "dc40dd754bab49c99e02f351df768d9c359c0467653e197a4471637389f3bbb2",
+      "chat_sha256": "e47dc80b5d19aca24c227ea713c288b6564f3d70d097b7d9c8d59b4bf8fca567",
       "readable_rel_path": "primary/0wav/010514.txt",
-      "readable_sha256": "3a8f9f0492a11e83ee86e105aa834602ee3a9a04899d2348d3b981e41ec63337"
+      "readable_sha256": "20de85081886d7761f699d8fe04bc22dd1bfb91589bb0f296049d426fd91c8a2"
     }
   },
   "disclosures": {
@@ -220,9 +220,9 @@
       "start_ms": 12000,
       "end_ms": 16000,
       "duration_ms": 4000,
-      "text": "no, I see my kite@c there",
+      "text": "no I see my kite@c there",
       "terminator": "!",
-      "raw_asr_text": "no, I see my kite@c there!",
+      "raw_asr_text": "no I see my kite@c there!",
       "contains_xxx": false,
       "contains_c": true,
       "ai_speaker_label": "Child",

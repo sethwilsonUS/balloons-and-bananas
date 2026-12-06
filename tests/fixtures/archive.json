@@ -601,12 +601,12 @@
             {
               "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai",
-              "text": "no, I like that painted horse!",
+              "text": "no I like that painted horse!",
               "start": 12,
               "end": 16
             }
           ],
-          "sourceSha256": "526bf9177fff42c59f687ff7aa8883795a9f3d58b93430a6879f16103b842a58",
+          "sourceSha256": "3c31153ef909da58b3dd40468f27b76469649f2594434b4ccc330751870c9aaf",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "fine_tuned",
@@ -783,7 +783,7 @@
             {
               "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai",
-              "text": "no, I see my kite@c there!",
+              "text": "no I see my kite@c there!",
               "start": 12,
               "end": 16
             },
@@ -795,7 +795,7 @@
               "end": 19
             }
           ],
-          "sourceSha256": "9da880a5c72418a526a5c57da3e04b5cfd9830ea0c31d85a0e2dff6aca7fcb9c",
+          "sourceSha256": "e47dc80b5d19aca24c227ea713c288b6564f3d70d097b7d9c8d59b4bf8fca567",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "fine_tuned",
@@ -914,7 +914,7 @@
             {
               "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai",
-              "text": "no, I see my kite there!",
+              "text": "no I see my kite there!",
               "start": 12,
               "end": 16
             },
@@ -926,7 +926,7 @@
               "end": 19
             }
           ],
-          "sourceSha256": "fd4f506b425670f45832d5293ddb8bb4a296a5517d59a74d2798e8a4865fa441",
+          "sourceSha256": "9a08db90517fc545fa51582e370570d312e9f5f27c5722cb698d01112aedfd61",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "base",
@@ -1178,22 +1178,22 @@
       "pathname": "archive/v1/files/010922-eval.cha",
       "name": "010922-eval.cha",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1340,
-      "sha256": "526bf9177fff42c59f687ff7aa8883795a9f3d58b93430a6879f16103b842a58"
+      "bytes": 1338,
+      "sha256": "3c31153ef909da58b3dd40468f27b76469649f2594434b4ccc330751870c9aaf"
     },
     "fixture-source-carousel-eval-txt": {
       "pathname": "archive/v1/files/010922-eval.txt",
       "name": "010922-eval.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1278,
-      "sha256": "20a95f2b12e7546d903d758d7d4f6e3258f70d6ca2dc15d80a005e8c128a3320"
+      "bytes": 1277,
+      "sha256": "8208bb25f08daec0f895146d3a87edcf902776a5b8b699f39bb262d323314a43"
     },
     "fixture-source-carousel-eval-json": {
       "pathname": "archive/v1/files/010922-eval.json",
       "name": "010922-eval.json",
       "contentType": "application/json",
-      "bytes": 7888,
-      "sha256": "fce52ea6976003dbba92e7f997a99f7cfa7c6a4bf57a8937d9eb818e4247317c"
+      "bytes": 7886,
+      "sha256": "0ba586dcd1a2af40976e7f567b48256964176e2ee7263d4b956dddfa6f06da34"
     },
     "fixture-source-kite-v1-json": {
       "pathname": "archive/v1/files/010514-v1.json",
@@ -1206,43 +1206,43 @@
       "pathname": "archive/v1/files/010514-v2-primary.cha",
       "name": "010514-v2-primary.cha",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1246,
-      "sha256": "9da880a5c72418a526a5c57da3e04b5cfd9830ea0c31d85a0e2dff6aca7fcb9c"
+      "bytes": 1244,
+      "sha256": "e47dc80b5d19aca24c227ea713c288b6564f3d70d097b7d9c8d59b4bf8fca567"
     },
     "fixture-source-kite-p-txt": {
       "pathname": "archive/v1/files/010514-v2-primary.txt",
       "name": "010514-v2-primary.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1194,
-      "sha256": "622df95b2c5092b72e6166c57d8b60daec38d6d5468b9e0d766c4b99e22e9ac2"
+      "bytes": 1193,
+      "sha256": "20de85081886d7761f699d8fe04bc22dd1bfb91589bb0f296049d426fd91c8a2"
     },
     "fixture-source-kite-p-json": {
       "pathname": "archive/v1/files/010514-v2-primary.json",
       "name": "010514-v2-primary.json",
       "contentType": "application/json",
-      "bytes": 8268,
-      "sha256": "a5b9fd1aa46311bb7cbbed6e844614dfbc20656a8a88b9e9c386cb76cec79d87"
+      "bytes": 8266,
+      "sha256": "db81273864f538faceef1ee67061819cc666e681dfe169aa550458a6ffccf733"
     },
     "fixture-source-kite-c-cha": {
       "pathname": "archive/v1/files/010514-v2-cmp.cha",
       "name": "010514-v2-cmp.cha",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1455,
-      "sha256": "fd4f506b425670f45832d5293ddb8bb4a296a5517d59a74d2798e8a4865fa441"
+      "bytes": 1453,
+      "sha256": "9a08db90517fc545fa51582e370570d312e9f5f27c5722cb698d01112aedfd61"
     },
     "fixture-source-kite-c-txt": {
       "pathname": "archive/v1/files/010514-v2-cmp.txt",
       "name": "010514-v2-cmp.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1410,
-      "sha256": "4740ed348f35722bd495e79fe6672d53a170b4e53f589a8508cc3f645e455516"
+      "bytes": 1409,
+      "sha256": "a5af9029589626b18c198eae2337a80fd2f24d0c3b0c55af00b93a872f04e4b7"
     },
     "fixture-source-kite-c-json": {
       "pathname": "archive/v1/files/010514-v2-cmp.json",
       "name": "010514-v2-cmp.json",
       "contentType": "application/json",
-      "bytes": 8413,
-      "sha256": "bc7b1eb9d8882f7a54dd70ca1a9c32b5e3fd87727cbacca99240aa306636b972"
+      "bytes": 8411,
+      "sha256": "dd90993faa96a0a6f76de88c1aeabd6746b752ff39dc5d7254d816e28e0945c0"
     }
   }
 }

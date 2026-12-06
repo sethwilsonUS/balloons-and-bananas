@@ -21,7 +21,7 @@ export const AI_CHILD_SPEECH_NORMALIZATION_WARNING =
   'AI transcription tends to normalize children’s grammar (for example, “me want” toward “I want”), so AI-attributed child speech can under-represent non-standard forms.';
 
 export const AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING =
-  `The underlying ASR model changes at the measured-age-range boundary (${MEASURED_AGE_MAX} — fine-tuned inside ${MEASURED_AGE_MIN}–${MEASURED_AGE_MAX}, base model above ${MEASURED_AGE_MAX}), so apparent changes across that age can be model artifacts.`;
+  `For primary v2 transcripts, the underlying ASR model changes at the measured-age-range boundary (${MEASURED_AGE_MAX} — fine-tuned inside ${MEASURED_AGE_MIN}–${MEASURED_AGE_MAX}, base model above ${MEASURED_AGE_MAX}; comparison transcripts use the base model inside the range too), so apparent changes across that age can be model artifacts.`;
 
 export const AI_SPEAKER_DISPLAY_LABELS: readonly AiSpeakerDisplayLabel[] = [
   'Child · AI label',

@@ -3,7 +3,12 @@
 import { trackArchiveEvent } from '../lib/analytics';
 import { buildSessionHrefFromSearch } from '../lib/search-params';
 import { formatTranscriptAttribution } from '../lib/sessions';
-import { isAiSpeakerAbstention, isAiSpeakerDisplayLabel } from '../lib/v2-disclosures';
+import {
+  AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING,
+  AI_CHILD_SPEECH_NORMALIZATION_WARNING,
+  isAiSpeakerAbstention,
+  isAiSpeakerDisplayLabel,
+} from '../lib/v2-disclosures';
 import type { ConcordanceResponse, TranscriptOrigin } from '../lib/types';
 import SessionAge from './SessionAge';
 
@@ -46,6 +51,7 @@ export default function ConcordanceTable({
   onBeforeSessionNavigate?: () => void;
 }) {
   if (!concordance.rows.length) return null;
+  const hasAiChildRows = concordance.rows.some(row => row.childScope === 'ai');
 
   return (
     <div
@@ -54,6 +60,11 @@ export default function ConcordanceTable({
       aria-label="Concordance table"
       tabIndex={0}
     >
+      {hasAiChildRows && (
+        <p id="concordance-ai-child-warnings" className="sr-only">
+          AI-attributed child speech cautions: {AI_CHILD_SPEECH_NORMALIZATION_WARNING} {AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING}
+        </p>
+      )}
       <table className="concordance-table">
         <caption className="concordance-caption">
           {formatConcordanceCaption(concordance, widened)}
@@ -88,6 +99,7 @@ export default function ConcordanceTable({
               generation: row.transcriptGeneration,
               role: row.transcriptRole,
             });
+            const isAiChildRow = row.childScope === 'ai';
 
             return (
               <tr key={`${row.sessionId}-${row.transcriptId}-p${row.passageNumber}`}>
@@ -95,6 +107,7 @@ export default function ConcordanceTable({
                   <a
                     className="concordance-session-link"
                     href={href}
+                    aria-describedby={isAiChildRow ? 'concordance-ai-child-warnings' : undefined}
                     onClick={() => {
                       onBeforeSessionNavigate?.();
                       trackArchiveEvent('recording_open', openProperties);
@@ -121,6 +134,11 @@ export default function ConcordanceTable({
                       {concordanceOriginLabels[row.origin]}
                     </span>
                   </a>
+                  {isAiChildRow && (
+                    <span className="small muted concordance-ai-caution">
+                      AI-attributed child speech caution: grammar may be normalized (“me want” → “I want”); primary v2 model changes at 2;01.03.
+                    </span>
+                  )}
                 </th>
                 <td className="concordance-age-cell">
                   {hasAge ? (

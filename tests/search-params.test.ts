@@ -147,10 +147,12 @@ test('serializeSearchUrlParams and buildSearchHref omit defaults, preserve 0 mon
   assert.equal(buildSearchHref(states[1]), '/search?q=locomotive&sort=age-asc');
   assert.equal(buildSearchHref(states[3]), '/search?marker=pause&ageMin=24&aiChild=1');
 
-  // aiChild is cleared when speaker=any and preserved when speaker=child.
+  // aiChild is cleared when speaker=any or when no marker is set in Details/List, and preserved with a marker or in Concordance.
   assert.equal(parseSearchUrlParams(new URLSearchParams('marker=first-person&speaker=any&aiChild=1')).aiChild, false);
-  assert.equal(parseSearchUrlParams(new URLSearchParams('aiChild=1')).aiChild, true);
-  assert.equal(hasActiveSearchFilters(parseSearchUrlParams(new URLSearchParams('aiChild=1'))), true);
+  assert.equal(parseSearchUrlParams(new URLSearchParams('aiChild=1')).aiChild, false);
+  assert.equal(parseSearchUrlParams(new URLSearchParams('marker=first-person&aiChild=1')).aiChild, true);
+  assert.equal(hasActiveSearchFilters(parseSearchUrlParams(new URLSearchParams('aiChild=1'))), false);
+  assert.equal(hasActiveSearchFilters(parseSearchUrlParams(new URLSearchParams('marker=first-person&aiChild=1'))), true);
   assert.equal(searchRequestFromUrlState(states[3]).aiChild, true);
   assert.equal(concordanceRequestFromUrlState(parseSearchUrlParams(new URLSearchParams('q=I&speaker=child&aiChild=1&view=concordance'))).aiChild, true);
 
@@ -575,7 +577,10 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
     parseConcordanceResponse({
       ...validPayload,
       scopeCounts: { sourceChildPassages: 1, sourceChildSessions: 1, aiChildPassages: 1, aiChildSessions: 1 },
-      rows: [{ ...validPayload.rows[0], childScope: 'source' }, { ...validPayload.rows[1], childScope: 'ai' }],
+      rows: [
+        { ...validPayload.rows[0], childScope: 'source' },
+        { ...validPayload.rows[1], speaker: 'Child · AI label', childScope: 'ai' },
+      ],
     })?.scopeCounts?.aiChildPassages,
     1,
   );
@@ -590,6 +595,41 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
     parseConcordanceResponse({
       ...validPayload,
       rows: [{ ...validPayload.rows[0], childScope: 'invalid' }, validPayload.rows[1]],
+    }),
+    null,
+  );
+  // Contradictory childScope / origin / speaker pairs must be rejected at the API response boundary.
+  for (const badRow of [
+    { ...validPayload.rows[0], childScope: 'ai' },
+    { ...validPayload.rows[1], childScope: 'source' },
+    { ...validPayload.rows[1], speaker: null, childScope: 'ai' },
+    { ...validPayload.rows[1], speaker: 'Father · AI label', childScope: 'ai' },
+  ]) {
+    assert.equal(
+      parseConcordanceResponse({
+        ...validPayload,
+        rows: [badRow === validPayload.rows[0] ? badRow : validPayload.rows[0], badRow === validPayload.rows[0] ? validPayload.rows[1] : badRow],
+      }),
+      null,
+    );
+  }
+  assert.equal(
+    parseSearchResponse({
+      ...validWithScopeCounts,
+      results: [{ ...validWithScopeCounts.results[0], linguisticChildScope: 'source' }],
+    }),
+    null,
+  );
+  assert.equal(
+    parseSearchResponse({
+      ...validWithScopeCounts,
+      results: [
+        {
+          ...validWithScopeCounts.results[0],
+          matchedTranscriptOrigin: 'archived_research',
+          linguisticChildScope: 'ai',
+        },
+      ],
     }),
     null,
   );
