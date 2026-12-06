@@ -440,11 +440,19 @@ test('default search covers only defaultTranscript + guides while widened search
   assert.equal(widenedDefaultSourceName.results[0].matchedIn, 'transcript');
   assert.equal(widenedDefaultSourceName.results[0].matchedTranscriptId, 'v2-primary');
 
-  // Mixed guide+transcript query ("afternoon breeze", where "afternoon" is ONLY in overview) keeps guide hit without false transcript attribution.
+  // Mixed guide+transcript queries ("afternoon breeze" and "afternoon blades") keep guide contribution visible without false transcript attribution.
   const mixedGuideTranscript = fixtureSearch({ query: 'afternoon breeze', widened: true });
   assert.equal(mixedGuideTranscript.total, 1);
   assert.equal(mixedGuideTranscript.results[0].matchedIn, 'guide');
+  assert.equal(mixedGuideTranscript.results[0].matchedTranscriptId, undefined);
   assert.equal(mixedGuideTranscript.results[0].transcriptHits, undefined);
+
+  const splitGuideTranscript = fixtureSearch({ query: 'afternoon blades', widened: true });
+  assert.equal(splitGuideTranscript.total, 1);
+  assert.equal(splitGuideTranscript.results[0].matchedIn, 'guide');
+  assert.equal(splitGuideTranscript.results[0].matchedTranscriptId, undefined);
+  assert.equal(splitGuideTranscript.results[0].matchedPassage, undefined);
+  assert.equal(splitGuideTranscript.results[0].transcriptHits, undefined);
 
   // Widened origin-filter browse (without query/marker) surfaces same-origin multi-transcript hits.
   const widenedOriginBrowse = fixtureSearch({ origin: 'local_ai_draft', widened: true });

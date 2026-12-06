@@ -170,9 +170,9 @@ test('concordance defaults to defaultTranscript only, expands to non-default tra
   await expect(page.locator('.search-status')).toHaveText('1–1 of 1 matching passage (all transcripts)');
   const bladeRow = page.locator('table.concordance-table tbody tr');
   await expect(bladeRow).toHaveCount(1);
-  await expect(bladeRow.first().locator('th[scope="row"]')).toContainText('020912-pinwheel, passage 2');
-  await expect(bladeRow.first().locator('th[scope="row"]')).toContainText('Local AI draft (unreviewed)');
-  await expect(bladeRow.first().locator('th[scope="row"]')).toContainText('generation v1 · primary transcript · v1');
+  await expect(bladeRow.first().locator('th[scope="row"] a')).toContainText('020912-pinwheel, passage 2');
+  await expect(bladeRow.first().locator('th[scope="row"] a')).toContainText('Local AI draft (unreviewed)');
+  await expect(bladeRow.first().locator('th[scope="row"] a')).toContainText('generation v1 · primary transcript · v1');
 
   // "pinwheel" has 3 rows on default v2-primary vs 5 rows across v2-primary + v1 when widened.
   await page.goto('/search?q=pinwheel&view=concordance');

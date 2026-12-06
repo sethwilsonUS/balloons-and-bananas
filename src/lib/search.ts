@@ -518,63 +518,36 @@ export function makeSearch(data: ArchiveData) {
       const transcriptHits: TranscriptSearchHit[] = [];
       for (const candidate of candidates) {
         const { transcript, hit, evidence } = candidate;
-        const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
         const sourceMatched = transcriptSourceMatchesQuery(transcript.sourceName, terms, foldedGuideOnlyText, hit);
 
-        if (!inGuide) {
-          if (matchedFields.has('transcript')) {
-            const match = pickTranscriptMatchForPassages(transcript.passages, terms, foldedGuideOnlyText, hit);
-            transcriptHits.push({
-              transcriptId: transcript.id,
-              transcriptOrigin: transcript.transcriptOrigin,
-              generation: transcript.generation,
-              role: transcript.role,
-              sourceName: transcript.sourceName,
-              excerpt: match.excerpt,
-              ...(match.matchedPassage !== undefined ? { matchedPassage: match.matchedPassage } : {}),
-              ...(evidence ? { linguisticEvidence: evidence } : {}),
-            });
-          } else if (sourceMatched || evidence) {
-            transcriptHits.push({
-              transcriptId: transcript.id,
-              transcriptOrigin: transcript.transcriptOrigin,
-              generation: transcript.generation,
-              role: transcript.role,
-              sourceName: transcript.sourceName,
-              excerpt: '',
-              ...(evidence ? { linguisticEvidence: evidence } : {}),
-            });
-          }
-        } else {
-          // Even when the guide already covers all query terms, widened mode surfaces
-          // a transcript hit only when that transcript covers EVERY query term itself.
-          if (transcriptCoversAllQueryTerms(transcript.passages, terms, hit)) {
-            const match = pickTranscriptMatchForPassages(transcript.passages, terms, '', hit);
-            transcriptHits.push({
-              transcriptId: transcript.id,
-              transcriptOrigin: transcript.transcriptOrigin,
-              generation: transcript.generation,
-              role: transcript.role,
-              sourceName: transcript.sourceName,
-              excerpt: match.excerpt,
-              ...(match.matchedPassage !== undefined ? { matchedPassage: match.matchedPassage } : {}),
-              ...(evidence ? { linguisticEvidence: evidence } : {}),
-            });
-          } else if (sourceMatched || evidence) {
-            transcriptHits.push({
-              transcriptId: transcript.id,
-              transcriptOrigin: transcript.transcriptOrigin,
-              generation: transcript.generation,
-              role: transcript.role,
-              sourceName: transcript.sourceName,
-              excerpt: '',
-              ...(evidence ? { linguisticEvidence: evidence } : {}),
-            });
-          }
+        // Surface a transcript hit only when that transcript covers EVERY query term itself
+        // (never letting guide-only words attribute a partial transcript match).
+        if (transcriptCoversAllQueryTerms(transcript.passages, terms, hit)) {
+          const match = pickTranscriptMatchForPassages(transcript.passages, terms, '', hit);
+          transcriptHits.push({
+            transcriptId: transcript.id,
+            transcriptOrigin: transcript.transcriptOrigin,
+            generation: transcript.generation,
+            role: transcript.role,
+            sourceName: transcript.sourceName,
+            excerpt: match.excerpt,
+            ...(match.matchedPassage !== undefined ? { matchedPassage: match.matchedPassage } : {}),
+            ...(evidence ? { linguisticEvidence: evidence } : {}),
+          });
+        } else if (sourceMatched || evidence) {
+          transcriptHits.push({
+            transcriptId: transcript.id,
+            transcriptOrigin: transcript.transcriptOrigin,
+            generation: transcript.generation,
+            role: transcript.role,
+            sourceName: transcript.sourceName,
+            excerpt: '',
+            ...(evidence ? { linguisticEvidence: evidence } : {}),
+          });
         }
       }
 
-      if (inGuide) {
+      if (inGuide || transcriptHits.length === 0) {
         const primaryEvidence = transcriptHits.find(item => item.linguisticEvidence);
         return {
           session: sessionCard(session),
@@ -593,15 +566,7 @@ export function makeSearch(data: ArchiveData) {
         };
       }
 
-      const primaryHit = transcriptHits[0] ?? {
-        transcriptId: candidates[0].transcript.id,
-        transcriptOrigin: candidates[0].transcript.transcriptOrigin,
-        generation: candidates[0].transcript.generation,
-        role: candidates[0].transcript.role,
-        sourceName: candidates[0].transcript.sourceName,
-        excerpt: '',
-        ...(candidates[0].evidence ? { linguisticEvidence: candidates[0].evidence } : {}),
-      };
+      const primaryHit = transcriptHits[0];
       return {
         session: sessionCard(session),
         excerpt: primaryHit.excerpt,

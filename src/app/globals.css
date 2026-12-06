@@ -454,7 +454,7 @@ a.ai-badge:hover { color: var(--rust); }
 .concordance-session-id { font-weight: 650; font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .concordance-session-title { color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
 .concordance-session-link:hover .concordance-session-title { color: var(--rust); }
-.concordance-origin { margin-top: var(--space-2); font-size: var(--text-xs); line-height: 1.4; }
+.concordance-origin { align-self: flex-start; margin-top: var(--space-2); font-size: var(--text-xs); line-height: 1.4; }
 .concordance-transcript-label { display: block; margin-top: var(--space-1); font-size: var(--text-xs); line-height: 1.4; }
 .concordance-age-cell { min-width: 145px; font-variant-numeric: tabular-nums; }
 .concordance-speaker-cell { min-width: 130px; max-width: 185px; overflow-wrap: anywhere; }
