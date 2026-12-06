@@ -138,6 +138,7 @@ export default async function SessionPage({
         <SessionTranscriptProvider
           session={session}
           initialExplicitTranscriptId={explicitTranscript?.id ?? null}
+          initialFrom={explicitFrom}
         >
           <SessionCiteProvider session={citationSession} initialOrigin={requestOrigin}>
             <div className="session-lead">

@@ -9,6 +9,13 @@ import {
   resolveBackToResultsUrl,
 } from '../lib/session-reading';
 import { CiteSessionButton } from './CiteControl';
+import { useSessionTranscript } from './SessionTranscriptContext';
+
+const SECTION_ANCHORS = [
+  { hash: '#guide', label: 'Guide' },
+  { hash: '#moments', label: 'Moments' },
+  { hash: '#transcript', label: 'Transcript' },
+] as const;
 
 export default function SessionStickyNav({
   initialBackHref = null,
@@ -19,6 +26,7 @@ export default function SessionStickyNav({
 }) {
   const navRef = useRef<HTMLElement>(null);
   const [backHref, setBackHref] = useState(initialBackHref ?? DEFAULT_BACK_TO_RESULTS_HREF);
+  const txCtx = useSessionTranscript();
 
   useEffect(() => {
     if (initialBackHref) {
@@ -68,9 +76,16 @@ export default function SessionStickyNav({
   return (
     <nav ref={navRef} className="session-sticky-nav" aria-label="In this session">
       <ul className="session-sticky-nav-list">
-        <li><a href="#guide">Guide</a></li>
-        <li><a href="#moments">Moments</a></li>
-        <li><a href="#transcript">Transcript</a></li>
+        {SECTION_ANCHORS.map(({ hash, label }) => (
+          <li key={hash}>
+            <a
+              href={txCtx ? txCtx.inPageHashHref(hash) : hash}
+              onClick={txCtx ? event => txCtx.handleInPageHashClick(event, hash) : undefined}
+            >
+              {label}
+            </a>
+          </li>
+        ))}
         <li><CiteSessionButton variant="sticky-nav" /></li>
         {adjacent.previous && prevSummary && (
           <li className="session-sticky-nav-step-item">

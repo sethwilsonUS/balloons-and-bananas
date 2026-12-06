@@ -1,9 +1,11 @@
 import { filenameStem } from './age';
+import { isValidTranscriptId, TRANSCRIPT_ID_RE } from './citations';
 import { parseSessionHash } from './session-reading';
 import type { Session, SessionTranscript, TranscriptOrigin, TranscriptRole } from './types';
 
+export { isValidTranscriptId, TRANSCRIPT_ID_RE };
+
 export const SESSION_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const TRANSCRIPT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const APPROVED_SLUG_OVERRIDES: Record<string, string> = {
   'transcripts-ai/0wav::011119d': '011119d',
@@ -56,11 +58,6 @@ export function findSessionBySlug(sessions: readonly Session[], rawSlug: string)
   const match = sessions.find(session => session.slug.toLowerCase() === lowered);
   if (!match) return null;
   return { session: match, canonical: match.slug === rawSlug };
-}
-
-/** Validate a transcript machine ID token (`archived-research`, `v1`, `v2-primary`, etc.). */
-export function isValidTranscriptId(value: string): boolean {
-  return TRANSCRIPT_ID_RE.test(value);
 }
 
 /** Resolve a session's transcript by explicit ID, returning null if absent. */

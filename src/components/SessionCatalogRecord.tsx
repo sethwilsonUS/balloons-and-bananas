@@ -37,6 +37,8 @@ export default function SessionCatalogRecord({ session }: { session: Session }) 
       origin={activeTranscript.transcriptOrigin}
       transcriptDetails={transcriptDetails}
       showTranscriptSwitchLink={isMultiTranscript}
+      transcriptSwitchHref={txCtx ? txCtx.inPageHashHref('#transcript-switcher') : '#transcript-switcher'}
+      onTranscriptSwitchClick={txCtx ? event => txCtx.handleInPageHashClick(event, '#transcript-switcher') : undefined}
       recordings={session.recordings}
       momentsCount={session.moments.length}
       citation={{

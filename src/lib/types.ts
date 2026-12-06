@@ -115,7 +115,7 @@ export interface ConcordanceRow {
   sessionTitle: string;
   sourceName: string;
   origin: TranscriptOrigin;
-  transcriptId?: string;
+  transcriptId: string;
   ages: string[];
   inferredAge: string | null;
   /** 1-based transcript passage number (`#p<N>`). */

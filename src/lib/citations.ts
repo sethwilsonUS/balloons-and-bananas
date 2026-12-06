@@ -193,11 +193,16 @@ function assertValidSlug(slug: string): string {
   return trimmed;
 }
 
-const TRANSCRIPT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const TRANSCRIPT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Validate a transcript machine ID token (`archived-research`, `v1`, `v2-primary`, etc.). */
+export function isValidTranscriptId(value: string): boolean {
+  return TRANSCRIPT_ID_RE.test(value);
+}
 
 function assertValidTranscriptId(transcriptId: string): string {
   const trimmed = transcriptId.trim();
-  if (!trimmed || !TRANSCRIPT_ID_RE.test(trimmed)) {
+  if (!trimmed || !isValidTranscriptId(trimmed)) {
     throw new RangeError('Citation transcript ID must be a valid non-empty lowercase token.');
   }
   return trimmed;

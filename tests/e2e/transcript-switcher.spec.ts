@@ -86,6 +86,31 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   expect(v1Html).toContain('A gentle breeze turns the bright pinwheel blades.');
   expect(v1Html).toContain('020912-v1.json');
 
+  // Verify SSR DOM directly in a browser context with JavaScript disabled (default and ?transcript=v1)
+  const noJsContext = await page.context().browser()!.newContext({ javaScriptEnabled: false });
+  try {
+    const noJsPage = await noJsContext.newPage();
+    await noJsPage.goto(new URL('/sessions/020912-pinwheel', baseURL).toString());
+    const noJsSwitcher = noJsPage.locator('#transcript-switcher');
+    await expect(noJsSwitcher).toBeVisible();
+    await expect(noJsSwitcher.getByRole('button', { name: /generation v2.*\(default\)/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(noJsSwitcher.getByRole('button', { name: /generation v1.*\(original\)/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(noJsPage.locator('.transcript-line')).toHaveCount(3);
+    await expect(noJsPage.locator('#p3')).toContainText('Watch the silver ribbon flutter beside the pinwheel!');
+    await expect(noJsPage.locator('.catalog-record')).toContainText('Generation v2 · primary transcript · default');
+    await expect(noJsPage.locator('.source-section .technical-notes')).toContainText('020912-v2.txt');
+
+    await noJsPage.goto(new URL('/sessions/020912-pinwheel?transcript=v1', baseURL).toString());
+    await expect(noJsSwitcher.getByRole('button', { name: /generation v1.*\(original\)/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(noJsSwitcher.getByRole('button', { name: /generation v2.*\(default\)/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(noJsPage.locator('.transcript-line')).toHaveCount(2);
+    await expect(noJsPage.locator('#p2')).toContainText('A gentle breeze turns the bright pinwheel blades.');
+    await expect(noJsPage.locator('.catalog-record')).toContainText('Generation v1 · primary transcript · original');
+    await expect(noJsPage.locator('.source-section .technical-notes')).toContainText('020912-v1.json');
+  } finally {
+    await noJsContext.close();
+  }
+
   // Canonical slug redirect preserves both validated ?transcript= and ?from=
   const canonicalRes = await request.get('/sessions/020912-PINWHEEL?transcript=v1&from=%2Fsearch%3Fq%3Dpinwheel', {
     maxRedirects: 0,
@@ -115,8 +140,15 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   await expect(page.locator('#transcript .transcript-provenance-badges')).toContainText('Generation v2 · primary transcript');
   await expect(page.locator('#transcript .transcript-provenance-badges').getByRole('link', { name: 'Unreviewed machine transcription' })).toBeVisible();
 
+  // Native passage anchor href preserves validated ?from= while Copy link emits clean canonical URL
+  const passage3Anchor = page.locator('#p3').getByRole('link', { name: 'Passage 3', exact: true });
+  await expect(passage3Anchor).toHaveAttribute(
+    'href',
+    '?transcript=v2-primary&from=%2Fsearch%3Fq%3Dpinwheel#p3',
+  );
+
   // Clicking a passage anchor on v2-primary qualifies the URL cleanly and preserves ?from=
-  await page.locator('#p3').getByRole('link', { name: 'Passage 3', exact: true }).click();
+  await passage3Anchor.click();
   await expect(page).toHaveURL(/\/sessions\/020912-pinwheel\?from=%2Fsearch%3Fq%3Dpinwheel&transcript=v2-primary#p3$|\/sessions\/020912-pinwheel\?transcript=v2-primary&from=%2Fsearch%3Fq%3Dpinwheel#p3$/);
   await expect(page.locator('#p3')).toHaveClass(/\bis-linked\b/);
 
@@ -212,6 +244,22 @@ test('unqualified #pN, #t=, #access=, and legacy ?entry=&passage= links resolve 
   await expect(page.locator('#p2')).toBeFocused();
   await expect(page.locator('#p2')).toContainText('A gentle breeze turns the bright pinwheel blades.');
 
+  // Navigating to in-page section anchors from a pinned hash preserves the resolved transcript (v1)
+  const momentsNavLink = page.locator('.session-sticky-nav').getByRole('link', { name: 'Moments' });
+  await expect(momentsNavLink).toHaveAttribute('href', '/sessions/020912-pinwheel?transcript=v1#moments');
+  await expect(page.locator('.catalog-record').getByRole('link', { name: 'Switch transcript' })).toHaveAttribute(
+    'href',
+    '/sessions/020912-pinwheel?transcript=v1#transcript-switcher',
+  );
+  await momentsNavLink.click();
+  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel\?transcript=v1#moments$/);
+  await expect(switcher.getByRole('button', { name: /generation v1.*\(original\)/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.transcript-line')).toHaveCount(2);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel#p2$/);
+  await expect(switcher.getByRole('button', { name: /generation v1.*\(original\)/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#p2')).toHaveClass(/\bis-linked\b/);
+
   // 2. Unqualified #p3 resolves against v1 (2 passages), so #p3 is outside v1 (never silently landing on v2 passage 3!)
   await page.goto('about:blank');
   await page.goto('/sessions/020912-pinwheel#p3');
@@ -260,4 +308,14 @@ test('unqualified #pN, #t=, #access=, and legacy ?entry=&passage= links resolve 
   await expect(page).toHaveURL(/\/sessions\/020912-pinwheel$/);
   await expect(switcher.getByRole('button', { name: /generation v2.*\(default\)/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.transcript-line')).toHaveCount(3);
+
+  // 8. Moment jump on v2-primary followed by switching to v1 does not apply stale focus/scroll to v1
+  await page.locator('.moment-actions').first().getByRole('button', { name: /Read in the transcript/i }).click();
+  await expect(page.locator('.transcript-live-status')).toContainText('Showing the transcript');
+  await switcher.getByRole('button', { name: /generation v1.*\(original\)/ }).click();
+  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel\?transcript=v1$/);
+  await expect(page.locator('.transcript-line')).toHaveCount(2);
+  await expect(page.locator('.transcript-line.is-linked')).toHaveCount(0);
+  const focusedInLines = await page.evaluate(() => Boolean(document.activeElement?.closest('.transcript-lines')));
+  expect(focusedInLines).toBe(false);
 });

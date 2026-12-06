@@ -1,4 +1,5 @@
 import { isValidAgeMonths, parseAgeMonthsParam } from './age';
+import { isValidTranscriptId } from './citations';
 import { CONCORDANCE_PAGE_SIZE, isConcordancePageSize } from './concordance';
 import { isLinguisticMarkerId, isLinguisticSpeaker, type LinguisticMarkerId, type LinguisticSpeaker } from './linguistic-markers';
 import { isSearchSort, isSearchView, isTranscriptOrigin, pageSizeForView, type SearchView } from './results-view';
@@ -453,10 +454,16 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
       return null;
     }
   }
+  let matchedTranscriptId: string | undefined;
   if (raw.matchedTranscriptId !== undefined) {
-    if (typeof raw.matchedTranscriptId !== 'string' || !raw.matchedTranscriptId.trim()) {
+    if (typeof raw.matchedTranscriptId !== 'string') {
       return null;
     }
+    const trimmedTranscriptId = raw.matchedTranscriptId.trim();
+    if (!isValidTranscriptId(trimmedTranscriptId)) {
+      return null;
+    }
+    matchedTranscriptId = trimmedTranscriptId;
   }
   let linguisticEvidence: LinguisticEvidence | undefined;
   if (raw.linguisticEvidence !== undefined) {
@@ -464,12 +471,15 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
     if (!parsedEvidence) return null;
     linguisticEvidence = parsedEvidence;
   }
+  if ((raw.matchedPassage !== undefined || linguisticEvidence !== undefined) && !matchedTranscriptId) {
+    return null;
+  }
   return {
     session,
     excerpt: raw.excerpt,
     matchedIn: raw.matchedIn,
     ...(raw.matchedPassage !== undefined ? { matchedPassage: raw.matchedPassage } : {}),
-    ...(typeof raw.matchedTranscriptId === 'string' ? { matchedTranscriptId: raw.matchedTranscriptId.trim() } : {}),
+    ...(matchedTranscriptId !== undefined ? { matchedTranscriptId } : {}),
     ...(linguisticEvidence !== undefined ? { linguisticEvidence } : {}),
   };
 }
@@ -513,6 +523,8 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     || typeof raw.sessionTitle !== 'string'
     || typeof raw.sourceName !== 'string'
     || !isTranscriptOrigin(raw.origin)
+    || typeof raw.transcriptId !== 'string'
+    || !isValidTranscriptId(raw.transcriptId.trim())
     || !isStringArray(raw.ages)
     || (raw.inferredAge !== null && typeof raw.inferredAge !== 'string')
     || typeof raw.passageNumber !== 'number' || !Number.isSafeInteger(raw.passageNumber) || raw.passageNumber < 1
@@ -521,7 +533,6 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     || typeof raw.leftContext !== 'string'
     || typeof raw.match !== 'string' || !raw.match
     || typeof raw.rightContext !== 'string'
-    || (raw.transcriptId !== undefined && (typeof raw.transcriptId !== 'string' || !raw.transcriptId.trim()))
   ) {
     return null;
   }
@@ -531,7 +542,7 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     sessionTitle: raw.sessionTitle,
     sourceName: raw.sourceName,
     origin: raw.origin,
-    ...(typeof raw.transcriptId === 'string' ? { transcriptId: raw.transcriptId.trim() } : {}),
+    transcriptId: raw.transcriptId.trim(),
     ages: raw.ages,
     inferredAge: raw.inferredAge,
     passageNumber: raw.passageNumber,

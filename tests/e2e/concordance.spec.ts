@@ -298,6 +298,7 @@ test('concordance paginates with total count, cancels in-flight requests cleanly
         sessionTitle: 'Blue locomotive and wooden bridge',
         sourceName: '010815.cha',
         origin: 'archived_research' as const,
+        transcriptId: 'archived-research',
         ages: ['1;08.15'],
         inferredAge: null,
         passageNumber: n,

@@ -75,7 +75,7 @@ export function SessionBody({
   const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
   const passages = activeTranscript.passages;
 
-  const [jump, setJump] = useState<{ index: number; serial: number } | null>(null);
+  const [jump, setJump] = useState<{ index: number; serial: number; transcriptId: string } | null>(null);
   const [selectedPassage, setSelectedPassage] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const linkedIndex = selectedPassage !== null && Number.isSafeInteger(selectedPassage) && selectedPassage > 0 && selectedPassage <= passages.length
@@ -90,8 +90,12 @@ export function SessionBody({
       return;
     }
     setMessage(`Showing transcript passage ${passageNumber}, with surrounding passages for context.`);
-    setJump(value => ({ index: passageNumber - 1, serial: (value?.serial || 0) + 1 }));
-  }, [passages.length]);
+    setJump(value => ({
+      index: passageNumber - 1,
+      serial: (value?.serial || 0) + 1,
+      transcriptId: activeTranscript.id,
+    }));
+  }, [passages.length, activeTranscript.id]);
 
   const applySessionHash = useCallback((rawHash: string) => {
     const parsed = parseSessionHash(rawHash);
@@ -111,9 +115,13 @@ export function SessionBody({
     setSelectedPassage(nearest?.timed ? nearest.index + 1 : null);
     setMessage(formatTimeLinkAnnouncement(parsed.seconds, nearest ? { passage: nearest.index + 1, timed: nearest.timed } : null));
     if (nearest) {
-      setJump(value => ({ index: nearest.index, serial: (value?.serial || 0) + 1 }));
+      setJump(value => ({
+        index: nearest.index,
+        serial: (value?.serial || 0) + 1,
+        transcriptId: activeTranscript.id,
+      }));
     }
-  }, [jumpToPassage, passages]);
+  }, [jumpToPassage, passages, activeTranscript.id]);
 
   const ctxLocationSynced = txCtx?.locationSynced;
   const ctxActiveHash = txCtx?.activeHash;
@@ -150,7 +158,11 @@ export function SessionBody({
     const nearest = at !== null ? findNearestPassageIndex(passages, at) : null;
     const targetIndex = nearest ? nearest.index : 0;
     setMessage(nearest?.timed && at !== null ? `Showing the transcript near ${timeLabel(at)}. Use the source locator to check the exact passage.` : 'Showing the transcript. Use the source locator to check the exact passage in the downloadable original.');
-    setJump(value => ({ index: targetIndex, serial: (value?.serial || 0) + 1 }));
+    setJump(value => ({
+      index: targetIndex,
+      serial: (value?.serial || 0) + 1,
+      transcriptId: activeTranscript.id,
+    }));
   };
 
   return <>
@@ -170,6 +182,7 @@ export function SessionBody({
     <Transcript
       session={session}
       activeTranscript={activeTranscript}
+      currentFrom={txCtx?.currentFrom ?? null}
       jump={jump}
       message={message}
       linkedIndex={linkedIndex}
@@ -189,6 +202,7 @@ export function SessionBody({
 function Transcript({
   session,
   activeTranscript,
+  currentFrom,
   jump,
   message,
   linkedIndex,
@@ -198,7 +212,8 @@ function Transcript({
 }: {
   session: Session;
   activeTranscript: SessionTranscript;
-  jump: { index: number; serial: number } | null;
+  currentFrom: string | null;
+  jump: { index: number; serial: number; transcriptId: string } | null;
   message: string;
   linkedIndex: number | null;
   switchStatusMessage: string;
@@ -297,17 +312,30 @@ function Transcript({
     }
   }, [manualCopy]);
 
-  const [pendingFocus, setPendingFocus] = useState<{ index: number; serial: number } | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<{ index: number; serial: number; transcriptId: string } | null>(null);
   const rows = useRef(new Map<number, HTMLDivElement>());
 
   useEffect(() => {
-    if (!jump || !Number.isInteger(jump.index) || jump.index < 0 || jump.index >= passages.length) return;
+    if (
+      !jump
+      || jump.transcriptId !== activeTranscript.id
+      || !Number.isInteger(jump.index)
+      || jump.index < 0
+      || jump.index >= passages.length
+    ) {
+      setPendingFocus(null);
+      return;
+    }
     setQuery('');
     setPendingFocus(jump);
-  }, [passages.length, jump]);
+  }, [passages.length, jump, activeTranscript.id]);
 
   useEffect(() => {
     if (!pendingFocus) return;
+    if (pendingFocus.transcriptId !== activeTranscript.id) {
+      setPendingFocus(null);
+      return;
+    }
     const row = rows.current.get(pendingFocus.index);
     if (!row) return;
     row.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -500,7 +528,10 @@ function Transcript({
       {visibleRows.map(({ passage, index, text, links }) => {
         const passageNumber = index + 1;
         const isCopied = copiedPassage === passageNumber;
-        const anchorHref = `?transcript=${encodeURIComponent(activeTranscript.id)}#p${passageNumber}`;
+        const anchorParams = new URLSearchParams();
+        anchorParams.set('transcript', activeTranscript.id);
+        if (currentFrom) anchorParams.set('from', currentFrom);
+        const anchorHref = `?${anchorParams.toString()}#p${passageNumber}`;
         return (
           <div
             className={`transcript-line${linkedIndex === index ? ' is-linked' : ''}`}

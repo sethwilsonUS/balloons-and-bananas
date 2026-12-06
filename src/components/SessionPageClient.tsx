@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { trackArchiveEvent } from '../lib/analytics';
 import { getDefaultTranscript } from '../lib/sessions';
 import type { Session } from '../lib/types';
@@ -16,16 +16,20 @@ export default function SessionPageClient({
   printCitation?: ReactNode;
 }) {
   const txCtx = useSessionTranscript();
-  const initialTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
+  const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
+  const locationSynced = txCtx ? txCtx.locationSynced : true;
+  const activeOrigin = activeTranscript.transcriptOrigin;
+  const recordedSessionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!locationSynced) return;
+    if (recordedSessionIdRef.current === session.id) return;
+    recordedSessionIdRef.current = session.id;
     trackArchiveEvent('recording_view', {
       recordingId: session.id,
-      origin: initialTranscript.transcriptOrigin,
+      origin: activeOrigin,
     });
-    // Record initial view once per session mount; transcript switches emit `transcript_switch`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.id]);
+  }, [session.id, locationSynced, activeOrigin]);
 
   return (
     <>
