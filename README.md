@@ -65,6 +65,15 @@ and normal links keep working. SDK/service failures fail open. This is limited
 abuse resistance rather than a barrier to copying this public-domain material;
 Vercel's platform DDoS mitigation remains in place.
 
+Transcription work happens outside this app. The existing local AI drafts were
+generated entirely on a Mac. Planned second-generation transcription will run on
+Google Colab GPUs, temporarily staging only the needed recordings and archived
+transcript text in a dedicated Google Drive folder; no app credentials or privacy
+configuration go there, and the staging copy is deleted when that work ships. The
+source library's text and tools (never audio) are separately and permanently backed
+up as Git bundle snapshots in Google Drive. See
+[ADR 0007](docs/adr/0007-temporary-cloud-staging-for-gpu-runs.md).
+
 No archive text or tokens belong in this repository, public assets, build-time
 page output, source maps, browser storage, or logs. Only nonsensitive theme and
 recording-view preferences are saved in persistent browser storage. `private-data/`, `private-workspace/`, `private-config/`, and `.env*` are excluded

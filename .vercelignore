@@ -1,6 +1,7 @@
 private-data/
 .env*
 .git/
+.greptile/
 tests/
 scripts/
 README.md

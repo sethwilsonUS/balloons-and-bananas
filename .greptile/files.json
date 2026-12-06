@@ -1,0 +1,16 @@
+{
+  "files": [
+    {
+      "path": "CONTEXT.md",
+      "description": "Canonical domain glossary (Session, Transcript, Generation, Recording, Guide, Moment, Passage, Speakers, Transcript quality, Age, Search). Enforce these terms and avoid listed aliases."
+    },
+    {
+      "path": "AGENTS.md",
+      "description": "Next.js 16 notices and engineering guardrails (state machines, URLs and redirects, runtime boundary validation, Markdown AST, CSS vendor rules, guard scripts, Playwright tests)."
+    },
+    {
+      "path": "README.md",
+      "description": "Privacy, unlisted-access, private Blob storage, analytics allowlist, BotID fail-open, and v2 cloud-staging contracts."
+    }
+  ]
+}
