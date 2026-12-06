@@ -183,10 +183,18 @@ export function resolveLegacyEntryTarget(
   }
   const base = `/sessions/${encodeURIComponent(session.slug)}`;
   const validFrom = from ? parseLegacyFromParam(from) : null;
-  const query = validFrom ? `?from=${encodeURIComponent(validFrom)}` : '';
   const validPassage = typeof passage === 'number' && Number.isSafeInteger(passage) && passage >= 1
     ? passage
     : null;
+  const params = new URLSearchParams();
+  if (validPassage !== null && session.defaultTranscriptId !== session.originalTranscriptId) {
+    params.set('transcript', session.originalTranscriptId);
+  }
+  if (validFrom) {
+    params.set('from', validFrom);
+  }
+  const queryString = params.toString();
+  const query = queryString ? `?${queryString}` : '';
   const hash = validPassage !== null ? `#p${validPassage}` : '';
   return {
     kind: 'redirect',

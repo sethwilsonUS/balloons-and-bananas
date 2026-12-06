@@ -46,7 +46,7 @@ test('full transcript renders without 100-passage cap, supports find-within-tran
     await expect(row).toBeVisible();
     const anchor = row.getByRole('link', { name: `Passage ${n}`, exact: true });
     await expect(anchor).toBeVisible();
-    await expect(anchor).toHaveAttribute('href', `#p${n}`);
+    await expect(anchor).toHaveAttribute('href', `?transcript=archived-research#p${n}`);
     await expect(anchor).toContainText(`#${n}`);
   }
 
@@ -117,7 +117,7 @@ test('#pN anchors scroll, focus, highlight on load and hashchange, and Copy link
   await page.keyboard.press('Enter');
 
   const copied = await page.evaluate(() => (window as unknown as { __copiedTexts: string[] }).__copiedTexts);
-  expect(copied).toEqual([`${baseURL}/sessions/010815#p3`]);
+  expect(copied).toEqual([`${baseURL}/sessions/010815?transcript=archived-research#p3`]);
   await expect(page.locator('.transcript-copy-status')).toHaveText('Copied link to passage 3.');
   await expect(page.getByRole('button', { name: 'Copied link to passage 3' })).toBeVisible();
 
@@ -129,7 +129,7 @@ test('#pN anchors scroll, focus, highlight on load and hashchange, and Copy link
   await expect(page.locator('.transcript-copy-status')).toContainText('Could not copy automatically');
   const manualInput = page.getByRole('textbox', { name: 'Link to passage 5' });
   await expect(manualInput).toBeVisible();
-  await expect(manualInput).toHaveValue(`${baseURL}/sessions/010815#p5`);
+  await expect(manualInput).toHaveValue(`${baseURL}/sessions/010815?transcript=archived-research#p5`);
   await page.locator('.passage-manual-copy').getByRole('button', { name: 'Close' }).click();
   await expect(manualInput).toHaveCount(0);
 

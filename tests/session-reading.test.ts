@@ -14,7 +14,12 @@ import {
   parseSessionHash,
   resolveBackToResultsUrl,
 } from '../src/lib/session-reading';
-import type { Passage, Session } from '../src/lib/types';
+import {
+  buildSessionPageUrl,
+  formatTranscriptDescriptor,
+  getOrderedSessionTranscripts,
+  resolveSessionTranscriptSelection,
+} from '../src/lib/sessions';
 
 test('parseSessionHash parses #pN passage anchors and rejects invalid passage hashes', () => {
   assert.deepEqual(parseSessionHash('#p1'), { kind: 'passage', passage: 1 });
@@ -206,14 +211,66 @@ test('resolveBackToResultsUrl and getBackToResultsHref accept safe same-origin s
   );
 });
 
-test('formatCanonicalPassageUrl builds clean canonical /sessions/<slug>#p<N> URLs', () => {
+import type { Passage, Session } from '../src/lib/types';
+
+test('formatCanonicalPassageUrl builds clean transcript-qualified and bare /sessions/<slug> URLs', () => {
   assert.equal(
     formatCanonicalPassageUrl('010815', 42, 'https://archive.example'),
     'https://archive.example/sessions/010815#p42',
   );
   assert.equal(
-    formatCanonicalPassageUrl('011119d-82-supp', 3, 'http://127.0.0.1:3103'),
-    'http://127.0.0.1:3103/sessions/011119d-82-supp#p3',
+    formatCanonicalPassageUrl('020912-pinwheel', 3, 'https://archive.example', 'v2-primary'),
+    'https://archive.example/sessions/020912-pinwheel?transcript=v2-primary#p3',
+  );
+  assert.equal(
+    formatCanonicalPassageUrl('011119d-82-supp', 3, 'http://127.0.0.1:3103', 'v1'),
+    'http://127.0.0.1:3103/sessions/011119d-82-supp?transcript=v1#p3',
+  );
+});
+
+test('resolveSessionTranscriptSelection pins unqualified #pN and #t= links to originalTranscript while honoring explicit ?transcript=', () => {
+  const multiSession: Pick<Session, 'transcripts' | 'defaultTranscriptId' | 'originalTranscriptId'> = {
+    defaultTranscriptId: 'v2-primary',
+    originalTranscriptId: 'v1',
+    transcripts: [
+      {
+        id: 'v1',
+        transcriptOrigin: 'local_ai_draft',
+        generation: 'v1',
+        role: 'primary',
+        sourceName: '020912-v1.json',
+        sources: [],
+        passages: [{ text: 'old passage 1', start: 0, end: 4 }],
+        sourceSha256: 'a'.repeat(64),
+      },
+      {
+        id: 'v2-primary',
+        transcriptOrigin: 'local_ai_draft',
+        generation: 'v2',
+        role: 'primary',
+        sourceName: '020912-v2.txt',
+        sources: [],
+        passages: [{ text: 'new passage 1', start: 0, end: 4 }],
+        sourceSha256: 'b'.repeat(64),
+      },
+    ],
+  };
+
+  assert.equal(resolveSessionTranscriptSelection(multiSession)?.transcript.id, 'v2-primary');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { hash: '#transcript' })?.transcript.id, 'v2-primary');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { hash: '#p2' })?.transcript.id, 'v1');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { hash: '#p2' })?.source, 'pinned-hash');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { hash: '#t=0:04' })?.transcript.id, 'v1');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { explicitTranscriptId: 'v2-primary', hash: '#p3' })?.transcript.id, 'v2-primary');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { explicitTranscriptId: 'v1', hash: '#p2' })?.transcript.id, 'v1');
+  assert.equal(resolveSessionTranscriptSelection(multiSession, { explicitTranscriptId: 'unknown' }), null);
+
+  const ordered = getOrderedSessionTranscripts(multiSession);
+  assert.deepEqual(ordered.map(t => t.id), ['v2-primary', 'v1']);
+  assert.equal(formatTranscriptDescriptor(ordered[0]), 'Collection AI draft, generation v2, primary transcript');
+  assert.equal(
+    buildSessionPageUrl('020912-pinwheel', { transcriptId: 'v1', from: '/search?q=pinwheel', hash: '#p2' }),
+    '/sessions/020912-pinwheel?transcript=v1&from=%2Fsearch%3Fq%3Dpinwheel#p2',
   );
 });
 

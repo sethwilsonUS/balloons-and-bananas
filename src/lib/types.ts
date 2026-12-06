@@ -115,6 +115,7 @@ export interface ConcordanceRow {
   sessionTitle: string;
   sourceName: string;
   origin: TranscriptOrigin;
+  transcriptId: string;
   ages: string[];
   inferredAge: string | null;
   /** 1-based transcript passage number (`#p<N>`). */
@@ -144,6 +145,8 @@ export interface SearchResult {
   matchedIn: 'transcript' | 'guide' | 'browse';
   /** 1-based transcript passage number when `matchedIn === 'transcript'`. */
   matchedPassage?: number;
+  /** Transcript ID targeted by `matchedPassage` or `linguisticEvidence`. */
+  matchedTranscriptId?: string;
   linguisticEvidence?: LinguisticEvidence;
 }
 export interface SearchResponse { results: SearchResult[]; total: number; page: number; pages: number; pageSize: SearchPageSize }

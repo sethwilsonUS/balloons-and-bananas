@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { Headphones } from 'lucide-react';
 import type { CitationSessionInput } from '../lib/citations';
 import type { SessionAudioStatus } from '../lib/sessions-browse';
@@ -17,6 +17,10 @@ export interface CatalogRecordProps {
   inferredAge: string | null;
   dates: string[];
   origin: TranscriptOrigin;
+  transcriptDetails?: string | null;
+  showTranscriptSwitchLink?: boolean;
+  transcriptSwitchHref?: string;
+  onTranscriptSwitchClick?: (event: ReactMouseEvent<HTMLAnchorElement>) => void;
   recordings?: Recording[];
   audioStatus?: SessionAudioStatus;
   momentsCount?: number;
@@ -59,6 +63,10 @@ export default function CatalogRecord({
   inferredAge,
   dates,
   origin,
+  transcriptDetails = null,
+  showTranscriptSwitchLink = false,
+  transcriptSwitchHref = '#transcript-switcher',
+  onTranscriptSwitchClick,
   recordings,
   audioStatus,
   momentsCount,
@@ -130,6 +138,24 @@ export default function CatalogRecord({
                 <span className="catalog-meta-note">Unreviewed machine draft</span>
               )}
             </>
+          )}
+          {isFull && transcriptDetails && (
+            <span className="catalog-meta-note catalog-transcript-details">
+              {' '}
+              {transcriptDetails}
+              {showTranscriptSwitchLink && (
+                <>
+                  {' · '}
+                  <a
+                    className="provenance-link"
+                    href={transcriptSwitchHref}
+                    onClick={onTranscriptSwitchClick}
+                  >
+                    Switch transcript
+                  </a>
+                </>
+              )}
+            </span>
           )}
         </dd>
       </div>

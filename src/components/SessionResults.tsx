@@ -60,7 +60,11 @@ function MatchingPassages({
       <ol className="linguistic-examples">
         {evidence.examples.map(example => {
           const passageNumber = example.passageIndex + 1;
-          const href = buildSessionHrefFromSearch(slug, { passage: passageNumber, returnTo });
+          const href = buildSessionHrefFromSearch(slug, {
+            passage: passageNumber,
+            transcript: result.matchedTranscriptId,
+            returnTo,
+          });
           return (
             <li key={example.passageIndex}>
               <p className="small muted linguistic-example-locator">
@@ -122,14 +126,18 @@ export default function SessionResults({
   onBeforeSessionNavigate?: () => void;
 }) {
   const rows = results.map((result, index) => {
-    const { session, matchedIn, matchedPassage, linguisticEvidence } = result;
+    const { session, matchedIn, matchedPassage, matchedTranscriptId, linguisticEvidence } = result;
     const excerpt = visibleExcerpt(result, view);
     const hasMatches = Boolean(linguisticEvidence || excerpt);
     const markerLabel = linguisticEvidence && linguisticMarkers.find(item => item.id === linguisticEvidence.marker)?.label;
     const headingId = `result-${session.id}`;
     const slug = session.slug || session.id;
     const targetPassage = matchedIn === 'transcript' ? matchedPassage : undefined;
-    const sessionHref = buildSessionHrefFromSearch(slug, { passage: targetPassage, returnTo });
+    const sessionHref = buildSessionHrefFromSearch(slug, {
+      passage: targetPassage,
+      transcript: targetPassage !== undefined ? matchedTranscriptId : undefined,
+      returnTo,
+    });
     const clickAction = targetPassage !== undefined ? 'passage' : 'guide';
     const openProperties = targetPassage !== undefined
       ? { recordingId: session.id, origin: session.origin, view, action: clickAction, passage: targetPassage }

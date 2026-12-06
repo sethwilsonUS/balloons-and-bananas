@@ -23,6 +23,9 @@ const archivedSession: CitationSessionInput = {
   inferredAge: null,
   dates: ['1983-01-15'],
   origin: 'archived_research',
+  transcriptId: 'archived-research',
+  generation: null,
+  role: 'source',
 };
 
 const talkbankAiSession: CitationSessionInput = {
@@ -31,6 +34,9 @@ const talkbankAiSession: CitationSessionInput = {
   inferredAge: null,
   dates: ['1983-06-10'],
   origin: 'talkbank_ai_draft',
+  transcriptId: 'talkbank-ai',
+  generation: null,
+  role: 'source',
 };
 
 const localAiInferredSession: CitationSessionInput = {
@@ -39,6 +45,20 @@ const localAiInferredSession: CitationSessionInput = {
   inferredAge: '2;06.04',
   dates: [],
   origin: 'local_ai_draft',
+  transcriptId: 'v1',
+  generation: 'v1',
+  role: 'primary',
+};
+
+const localAiV2Session: CitationSessionInput = {
+  slug: '020912-pinwheel',
+  ages: [],
+  inferredAge: '2;09.12',
+  dates: [],
+  origin: 'local_ai_draft',
+  transcriptId: 'v2-primary',
+  generation: 'v2',
+  role: 'primary',
 };
 
 const unagedSession: CitationSessionInput = {
@@ -47,6 +67,9 @@ const unagedSession: CitationSessionInput = {
   inferredAge: null,
   dates: ['1983-04-03'],
   origin: 'archived_research',
+  transcriptId: 'archived-research',
+  generation: null,
+  role: 'source',
 };
 
 const undatedUnagedSession: CitationSessionInput = {
@@ -55,6 +78,9 @@ const undatedUnagedSession: CitationSessionInput = {
   inferredAge: null,
   dates: [],
   origin: 'archived_research',
+  transcriptId: 'archived-research',
+  generation: null,
+  role: 'source',
 };
 
 test('approved corpus credit line and constants match TalkBank Peters/Wilson Corpus metadata', () => {
@@ -74,8 +100,8 @@ test('buildSessionCitations produces Chicago, APA, and BibTeX for an archived re
     accessDate: ACCESS_DATE,
   });
 
-  assert.equal(whole.bibtexKey, 'sethtapes_010815');
-  assert.equal(whole.url, 'https://thesethtapes.example/sessions/010815');
+  assert.equal(whole.bibtexKey, 'sethtapes_010815_archived-research');
+  assert.equal(whole.url, 'https://thesethtapes.example/sessions/010815?transcript=archived-research');
   assert.equal(whole.accessDateIso, '2026-11-27');
   assert.equal(whole.isAiDraft, false);
   assert.equal(whole.ageLabel, 'age 1;08.15');
@@ -83,19 +109,19 @@ test('buildSessionCitations produces Chicago, APA, and BibTeX for an archived re
 
   assert.equal(
     whole.chicago,
-    'Peters, Ann, and Bob Wilson. "Session 010815" (age 1;08.15; recorded January 15, 1983). Archived research transcript. In CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Accessed November 27, 2026. https://thesethtapes.example/sessions/010815',
+    'Peters, Ann, and Bob Wilson. "Session 010815, archived research transcript" (age 1;08.15; recorded January 15, 1983). Archived research transcript. In CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Accessed November 27, 2026. https://thesethtapes.example/sessions/010815?transcript=archived-research',
   );
   assert.equal(
     whole.apa,
-    'Peters, A., & Wilson, B. (1983, January 15). Session 010815 (age 1;08.15) [Archived research transcript]. CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Retrieved November 27, 2026, from https://thesethtapes.example/sessions/010815',
+    'Peters, A., & Wilson, B. (1983, January 15). Session 010815, archived research transcript (age 1;08.15) [Archived research transcript]. CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Retrieved November 27, 2026, from https://thesethtapes.example/sessions/010815?transcript=archived-research',
   );
-  assert.ok(whole.bibtex.startsWith('@misc{sethtapes_010815,\n'));
+  assert.ok(whole.bibtex.startsWith('@misc{sethtapes_010815_archived-research,\n'));
   assert.ok(whole.bibtex.includes('  author       = {Peters, Ann and Wilson, Bob},'));
-  assert.ok(whole.bibtex.includes('  title        = {{Session 010815}},'));
+  assert.ok(whole.bibtex.includes('  title        = {{Session 010815, archived research transcript}},'));
   assert.ok(whole.bibtex.includes('  year         = {1983},'));
   assert.ok(whole.bibtex.includes('  month        = jan,'));
   assert.ok(whole.bibtex.includes('  doi          = {10.21415/T5NS4D},'));
-  assert.ok(whole.bibtex.includes('  url          = {https://thesethtapes.example/sessions/010815},'));
+  assert.ok(whole.bibtex.includes('  url          = {https://thesethtapes.example/sessions/010815?transcript=archived-research},'));
   assert.ok(whole.bibtex.includes('  urldate      = {2026-11-27},'));
   assert.ok(whole.bibtex.includes('  note         = {Archived research transcript; age 1;08.15; recorded January 15, 1983; accessed November 27, 2026}'));
 
@@ -105,20 +131,20 @@ test('buildSessionCitations produces Chicago, APA, and BibTeX for an archived re
     assert.ok(!text.toLowerCase().includes('inferred'), text);
   }
 
-  // Passage citation includes passage number, #p42 URL, and predictable BibTeX key
+  // Passage citation includes transcript, passage number, ?transcript=...#p42 URL, and predictable BibTeX key
   const passage = buildSessionCitations(
     { ...archivedSession, slug: '010626' },
     { passageNumber: 42, origin: SITE_ORIGIN, accessDate: new Date('2026-11-27T18:30:00Z') },
   );
-  assert.equal(passage.bibtexKey, 'sethtapes_010626_p42');
-  assert.equal(passage.url, 'https://thesethtapes.example/sessions/010626#p42');
-  assert.ok(passage.chicago.includes('"Session 010626, passage 42"'));
-  assert.ok(passage.chicago.endsWith('https://thesethtapes.example/sessions/010626#p42'));
-  assert.ok(passage.apa.includes('Session 010626, passage 42 (age 1;08.15)'));
-  assert.ok(passage.apa.endsWith('https://thesethtapes.example/sessions/010626#p42'));
-  assert.ok(passage.bibtex.startsWith('@misc{sethtapes_010626_p42,\n'));
-  assert.ok(passage.bibtex.includes('  title        = {{Session 010626, passage 42}},'));
-  assert.ok(passage.bibtex.includes('  url          = {https://thesethtapes.example/sessions/010626#p42},'));
+  assert.equal(passage.bibtexKey, 'sethtapes_010626_archived-research_p42');
+  assert.equal(passage.url, 'https://thesethtapes.example/sessions/010626?transcript=archived-research#p42');
+  assert.ok(passage.chicago.includes('"Session 010626, archived research transcript, passage 42"'));
+  assert.ok(passage.chicago.endsWith('https://thesethtapes.example/sessions/010626?transcript=archived-research#p42'));
+  assert.ok(passage.apa.includes('Session 010626, archived research transcript, passage 42 (age 1;08.15)'));
+  assert.ok(passage.apa.endsWith('https://thesethtapes.example/sessions/010626?transcript=archived-research#p42'));
+  assert.ok(passage.bibtex.startsWith('@misc{sethtapes_010626_archived-research_p42,\n'));
+  assert.ok(passage.bibtex.includes('  title        = {{Session 010626, archived research transcript, passage 42}},'));
+  assert.ok(passage.bibtex.includes('  url          = {https://thesethtapes.example/sessions/010626?transcript=archived-research#p42},'));
 });
 
 test('TalkBank AI draft citations state TalkBank AI draft and include "(machine transcription, unreviewed)" in all formats', () => {
@@ -129,8 +155,8 @@ test('TalkBank AI draft citations state TalkBank AI draft and include "(machine 
   });
 
   assert.equal(result.isAiDraft, true);
-  assert.equal(result.bibtexKey, 'sethtapes_020110-tb_p2');
-  assert.equal(result.url, 'https://thesethtapes.example/sessions/020110-tb#p2');
+  assert.equal(result.bibtexKey, 'sethtapes_020110-tb_talkbank-ai_p2');
+  assert.equal(result.url, 'https://thesethtapes.example/sessions/020110-tb?transcript=talkbank-ai#p2');
 
   for (const text of [result.chicago, result.apa, result.bibtex]) {
     assert.ok(text.includes('TalkBank AI draft'), text);
@@ -138,13 +164,13 @@ test('TalkBank AI draft citations state TalkBank AI draft and include "(machine 
     assert.ok(text.includes('age 2;01.10'), text);
     assert.ok(!text.toLowerCase().includes('inferred'), text);
     assert.ok(text.includes('June 10, 1983') || text.includes('1983, June 10'), text);
-    assert.ok(text.includes('https://thesethtapes.example/sessions/020110-tb#p2'), text);
+    assert.ok(text.includes('https://thesethtapes.example/sessions/020110-tb?transcript=talkbank-ai#p2'), text);
   }
   assert.ok(result.bibtex.includes('  year         = {1983},'));
   assert.ok(result.bibtex.includes('  month        = jun,'));
 });
 
-test('local AI draft citations label inferred ages explicitly, omit unknown dates without inferring them, and carry the AI-draft qualifier', () => {
+test('collection AI draft citations name generation and role, label inferred ages explicitly, omit unknown dates, and carry the AI-draft qualifier', () => {
   const result = buildSessionCitations(localAiInferredSession, {
     passageNumber: 3,
     origin: SITE_ORIGIN,
@@ -154,20 +180,36 @@ test('local AI draft citations label inferred ages explicitly, omit unknown date
   assert.equal(result.isAiDraft, true);
   assert.equal(result.ageLabel, 'inferred age 2;06.04');
   assert.equal(result.ageIsInferred, true);
-  assert.equal(result.bibtexKey, 'sethtapes_020604-local_p3');
+  assert.equal(result.bibtexKey, 'sethtapes_020604-local_v1_p3');
 
   assert.equal(
     result.chicago,
-    'Peters, Ann, and Bob Wilson. "Session 020604-local, passage 3" (inferred age 2;06.04). Local AI draft (machine transcription, unreviewed). In CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Accessed November 27, 2026. https://thesethtapes.example/sessions/020604-local#p3',
+    'Peters, Ann, and Bob Wilson. "Session 020604-local, collection AI draft (generation v1, primary), passage 3" (inferred age 2;06.04). Collection AI draft, generation v1, primary (machine transcription, unreviewed). In CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Accessed November 27, 2026. https://thesethtapes.example/sessions/020604-local?transcript=v1#p3',
   );
   assert.equal(
     result.apa,
-    'Peters, A., & Wilson, B. (n.d.). Session 020604-local, passage 3 (inferred age 2;06.04) [Local AI draft (machine transcription, unreviewed)]. CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Retrieved November 27, 2026, from https://thesethtapes.example/sessions/020604-local#p3',
+    'Peters, A., & Wilson, B. (n.d.). Session 020604-local, collection AI draft (generation v1, primary), passage 3 (inferred age 2;06.04) [Collection AI draft, generation v1, primary (machine transcription, unreviewed)]. CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Retrieved November 27, 2026, from https://thesethtapes.example/sessions/020604-local?transcript=v1#p3',
   );
-  assert.ok(result.bibtex.includes('Local AI draft (machine transcription, unreviewed); inferred age 2;06.04; accessed November 27, 2026'));
+  assert.ok(result.bibtex.includes('Collection AI draft, generation v1, primary (machine transcription, unreviewed); inferred age 2;06.04; accessed November 27, 2026'));
   assert.ok(!result.bibtex.includes('  year         ='), 'BibTeX must not invent a year when no date is known');
   assert.ok(!result.bibtex.includes('  month        ='), 'BibTeX must not invent a month when no date is known');
   assert.ok(!result.chicago.includes('recorded '), 'Chicago must not invent a recording date');
+
+  // Distinct transcripts of the same session produce distinct URLs, labels, and BibTeX keys
+  const v2Result = buildSessionCitations(localAiV2Session, {
+    passageNumber: 3,
+    origin: SITE_ORIGIN,
+    accessDate: ACCESS_DATE,
+  });
+  const v1PinwheelResult = buildSessionCitations(
+    { ...localAiV2Session, transcriptId: 'v1', generation: 'v1' },
+    { passageNumber: 2, origin: SITE_ORIGIN, accessDate: ACCESS_DATE },
+  );
+  assert.notEqual(v2Result.bibtexKey, v1PinwheelResult.bibtexKey);
+  assert.equal(v2Result.url, 'https://thesethtapes.example/sessions/020912-pinwheel?transcript=v2-primary#p3');
+  assert.equal(v1PinwheelResult.url, 'https://thesethtapes.example/sessions/020912-pinwheel?transcript=v1#p2');
+  assert.ok(v2Result.chicago.includes('Session 020912-pinwheel, collection AI draft (generation v2, primary), passage 3'));
+  assert.ok(v1PinwheelResult.chicago.includes('Session 020912-pinwheel, collection AI draft (generation v1, primary), passage 2'));
 });
 
 test('source age takes precedence over inferredAge when both are present, and missing age/date omit cleanly', () => {
@@ -186,17 +228,17 @@ test('source age takes precedence over inferredAge when both are present, and mi
   });
   assert.equal(unagedWithDate.ageLabel, null);
   assert.equal(unagedWithDate.ageIsInferred, false);
-  assert.ok(unagedWithDate.chicago.includes('"Session 011103" (recorded April 3, 1983).'));
-  assert.ok(unagedWithDate.apa.includes('(1983, April 3). Session 011103 [Archived research transcript].'));
+  assert.ok(unagedWithDate.chicago.includes('"Session 011103, archived research transcript" (recorded April 3, 1983).'));
+  assert.ok(unagedWithDate.apa.includes('(1983, April 3). Session 011103, archived research transcript [Archived research transcript].'));
   assert.ok(unagedWithDate.bibtex.includes('note         = {Archived research transcript; recorded April 3, 1983; accessed November 27, 2026}'));
 
   const neither = buildSessionCitations(undatedUnagedSession, {
     origin: SITE_ORIGIN,
     accessDate: ACCESS_DATE,
   });
-  assert.equal(neither.bibtexKey, 'sethtapes_011119d-82-supp');
-  assert.ok(neither.chicago.includes('"Session 011119d-82-supp." Archived research transcript.'));
-  assert.ok(neither.apa.includes('(n.d.). Session 011119d-82-supp [Archived research transcript].'));
+  assert.equal(neither.bibtexKey, 'sethtapes_011119d-82-supp_archived-research');
+  assert.ok(neither.chicago.includes('"Session 011119d-82-supp, archived research transcript." Archived research transcript.'));
+  assert.ok(neither.apa.includes('(n.d.). Session 011119d-82-supp, archived research transcript [Archived research transcript].'));
   assert.ok(neither.bibtex.includes('note         = {Archived research transcript; accessed November 27, 2026}'));
 });
 
@@ -272,25 +314,47 @@ test('escapeBibtexValue and BibTeX generation escape LaTeX/BibTeX special charac
       inferredAge: null,
       dates: ['Summer & Fall {1983}'],
       origin: 'archived_research',
+      transcriptId: 'archived-research',
+      generation: null,
+      role: 'source',
     },
     { passageNumber: 7, origin: SITE_ORIGIN, accessDate: ACCESS_DATE },
   );
-  assert.equal(tricky.bibtexKey, 'sethtapes_01-06-26-test_p7');
-  assert.ok(tricky.bibtex.includes('title        = {{Session 01\\_06\\&26\\%test, passage 7}},'));
+  assert.equal(tricky.bibtexKey, 'sethtapes_01-06-26-test_archived-research_p7');
+  assert.ok(tricky.bibtex.includes('title        = {{Session 01\\_06\\&26\\%test, archived research transcript, passage 7}},'));
   assert.ok(tricky.bibtex.includes('age 1;06.26\\_a; recorded Summer \\& Fall \\textbraceleft{}1983\\textbraceright{};'));
   assertBalancedBraces(tricky.bibtex);
 });
 
 test('URL builder, BibTeX key collision freedom, and validation handle origins and reject invalid slugs cleanly', () => {
+  // URL builder supports transcript-qualified and bare session URLs
   assert.equal(formatCanonicalCitationUrl('010815'), '/sessions/010815');
   assert.equal(formatCanonicalCitationUrl('010815', 42), '/sessions/010815#p42');
   assert.equal(
-    formatCanonicalCitationUrl('010815', 42, 'https://thesethtapes.example/some/path?ignored=1'),
-    'https://thesethtapes.example/sessions/010815#p42',
+    formatCanonicalCitationUrl('020912-pinwheel', 3, 'https://thesethtapes.example', 'v2-primary'),
+    'https://thesethtapes.example/sessions/020912-pinwheel?transcript=v2-primary#p3',
+  );
+  assert.equal(
+    formatCanonicalCitationUrl('010815', 42, 'https://thesethtapes.example/some/path?ignored=1', 'archived-research'),
+    'https://thesethtapes.example/sessions/010815?transcript=archived-research#p42',
   );
   // Reject non-HTTP(S) origins cleanly by falling back to root-relative path
-  assert.equal(formatCanonicalCitationUrl('010815', 3, 'javascript:alert(1)'), '/sessions/010815#p3');
-  assert.equal(formatCanonicalCitationUrl('010815', 3, 'not a url'), '/sessions/010815#p3');
+  assert.equal(formatCanonicalCitationUrl('010815', 3, 'javascript:alert(1)', 'archived-research'), '/sessions/010815?transcript=archived-research#p3');
+  assert.equal(formatCanonicalCitationUrl('010815', 3, 'not a url', 'archived-research'), '/sessions/010815?transcript=archived-research#p3');
+
+  // Reject invalid transcript IDs
+  for (const badTranscript of ['', '   ', '..', 'v1/evil', 'Bad_Id']) {
+    assert.throws(
+      () => formatCanonicalCitationUrl('010815', 2, 'https://example.org', badTranscript),
+      RangeError,
+      `Expected RangeError for transcriptId="${badTranscript}"`,
+    );
+    assert.throws(
+      () => buildSessionCitations({ ...archivedSession, transcriptId: badTranscript }, { accessDate: ACCESS_DATE }),
+      RangeError,
+      `Expected RangeError for transcriptId="${badTranscript}"`,
+    );
+  }
 
   // Dot-segment slugs must be rejected so URL resolution never escapes /sessions/
   for (const dotSlug of ['.', '..', ' . ', ' .. ']) {

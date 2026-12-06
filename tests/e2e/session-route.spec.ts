@@ -71,6 +71,9 @@ test('/sessions/[id] renders server-side per request with catalog record, title,
   await expect(record).toContainText('AI-written guide');
   await expect(record).toContainText('2 moments');
 
+  // Single-transcript session shows no transcript switcher
+  await expect(page.locator('#transcript-switcher')).toHaveCount(0);
+
   // Only one eyebrow on the page ("Session 010815"); provenance labels link to /about sections.
   await expect(page.locator('main .eyebrow')).toHaveCount(1);
   await expect(page.locator('main .eyebrow')).toHaveText('Session 010815');
@@ -353,7 +356,7 @@ test('two-transcript fixture session renders its default transcript, searches cl
   await expect(page.locator('.search-excerpt')).toContainText('silver ribbon flutter beside the pinwheel');
 
   await hitLink.click();
-  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel\?from=%2Fsearch%3Fq%3Dsilver%2Bribbon#p3$/);
+  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel\?transcript=v2-primary&from=%2Fsearch%3Fq%3Dsilver%2Bribbon#p3$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Paper pinwheel on the balcony' })).toBeVisible();
   await expect(page.locator('#p3')).toHaveClass(/\bis-linked\b/);
   await expect(page.locator('.transcript-line')).toHaveCount(3);

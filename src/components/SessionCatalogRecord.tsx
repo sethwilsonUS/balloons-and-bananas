@@ -1,17 +1,44 @@
+'use client';
+
+import {
+  formatTranscriptRoleLabel,
+  getDefaultTranscript,
+} from '../lib/sessions';
 import type { Session } from '../lib/types';
 import CatalogRecord from './CatalogRecord';
 import SessionShareButton from './SessionShareButton';
+import { useSessionTranscript } from './SessionTranscriptContext';
 
 export default function SessionCatalogRecord({ session }: { session: Session }) {
+  const txCtx = useSessionTranscript();
+  const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
+  const isMultiTranscript = session.transcripts.length > 1;
+
+  const transcriptDetails = isMultiTranscript
+    ? [
+        activeTranscript.generation ? `Generation ${activeTranscript.generation}` : null,
+        formatTranscriptRoleLabel(activeTranscript.role),
+        activeTranscript.id === session.defaultTranscriptId ? 'default' : null,
+        activeTranscript.id === session.originalTranscriptId ? 'original' : null,
+        `${session.transcripts.length} transcripts`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+
   return (
     <CatalogRecord
       variant="full"
       slug={session.slug}
-      sourceName={session.sourceName}
+      sourceName={activeTranscript.sourceName}
       ages={session.ages}
       inferredAge={session.inferredAge}
       dates={session.dates}
-      origin={session.origin}
+      origin={activeTranscript.transcriptOrigin}
+      transcriptDetails={transcriptDetails}
+      showTranscriptSwitchLink={isMultiTranscript}
+      transcriptSwitchHref={txCtx ? txCtx.inPageHashHref('#transcript-switcher') : '#transcript-switcher'}
+      onTranscriptSwitchClick={txCtx ? event => txCtx.handleInPageHashClick(event, '#transcript-switcher') : undefined}
       recordings={session.recordings}
       momentsCount={session.moments.length}
       citation={{
@@ -19,9 +46,17 @@ export default function SessionCatalogRecord({ session }: { session: Session }) 
         ages: session.ages,
         inferredAge: session.inferredAge,
         dates: session.dates,
-        origin: session.origin,
+        origin: activeTranscript.transcriptOrigin,
+        transcriptId: activeTranscript.id,
+        generation: activeTranscript.generation,
+        role: activeTranscript.role,
       }}
-      shareAction={<SessionShareButton slug={session.slug} />}
+      shareAction={
+        <SessionShareButton
+          slug={session.slug}
+          transcriptId={isMultiTranscript ? activeTranscript.id : null}
+        />
+      }
     />
   );
 }

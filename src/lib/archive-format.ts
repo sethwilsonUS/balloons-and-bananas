@@ -1,4 +1,4 @@
-import { deriveSessionSlug, isValidSessionSlug, normalizeSlugToken } from './sessions';
+import { deriveSessionSlug, isValidSessionSlug, isValidTranscriptId, normalizeSlugToken } from './sessions';
 import { ARCHIVE_NAME } from './site';
 import type {
   ArchiveAsset,
@@ -211,8 +211,7 @@ function parseSessionTranscript(raw: unknown): SessionTranscript | null {
   if (!isRecord(raw)) return null;
   if (
     typeof raw.id !== 'string'
-    || !raw.id.trim()
-    || raw.id !== raw.id.trim()
+    || !isValidTranscriptId(raw.id)
     || !isTranscriptOrigin(raw.transcriptOrigin)
     || !isTranscriptRole(raw.role)
     || typeof raw.sourceName !== 'string'

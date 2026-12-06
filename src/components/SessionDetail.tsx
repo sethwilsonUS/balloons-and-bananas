@@ -3,8 +3,9 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, Check, Download, Link2, Search, X } from 'lucide-react';
-import type { Session, TranscriptOrigin } from '../lib/types';
+import type { Session, SessionTranscript, TranscriptOrigin } from '../lib/types';
 import { trackArchiveEvent } from '../lib/analytics';
+import { formatTranscriptCitationLabel } from '../lib/citations';
 import { getNotationLinks, readingText } from '../lib/transcript-display';
 import { linguisticMarkers } from '../lib/linguistic-markers';
 import {
@@ -13,8 +14,15 @@ import {
   formatTimeLinkAnnouncement,
   parseSessionHash,
 } from '../lib/session-reading';
+import {
+  formatTranscriptOriginLabel,
+  formatTranscriptRoleLabel,
+  getDefaultTranscript,
+  getOrderedSessionTranscripts,
+} from '../lib/sessions';
 import { timeLabel, transcriptOriginLabels } from './api';
 import { CitePassageButton } from './CiteControl';
+import { useSessionTranscript } from './SessionTranscriptContext';
 
 function Highlight({ text, query, start = 0, end = text.length }: { text: string; query: string; start?: number; end?: number }) {
   if (!query.trim()) return <>{text.slice(start, end)}</>;
@@ -63,28 +71,38 @@ export function SessionBody({
   session: Session;
   printCitation?: ReactNode;
 }) {
-  const [jump, setJump] = useState<{ index: number; serial: number } | null>(null);
+  const txCtx = useSessionTranscript();
+  const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
+  const passages = activeTranscript.passages;
+
+  const [jump, setJump] = useState<{ index: number; serial: number; transcriptId: string } | null>(null);
   const [selectedPassage, setSelectedPassage] = useState<number | null>(null);
   const [message, setMessage] = useState('');
-  const linkedIndex = selectedPassage !== null && Number.isSafeInteger(selectedPassage) && selectedPassage > 0 && selectedPassage <= session.transcript.length
+  const linkedIndex = selectedPassage !== null && Number.isSafeInteger(selectedPassage) && selectedPassage > 0 && selectedPassage <= passages.length
     ? selectedPassage - 1
     : null;
 
   const jumpToPassage = useCallback((passageNumber: number) => {
     setSelectedPassage(passageNumber);
-    if (!Number.isSafeInteger(passageNumber) || passageNumber < 1 || passageNumber > session.transcript.length) {
+    if (!Number.isSafeInteger(passageNumber) || passageNumber < 1 || passageNumber > passages.length) {
       setMessage(`Passage ${passageNumber} is outside this transcript. The available transcript is shown below.`);
       setJump(null);
       return;
     }
     setMessage(`Showing transcript passage ${passageNumber}, with surrounding passages for context.`);
-    setJump(value => ({ index: passageNumber - 1, serial: (value?.serial || 0) + 1 }));
-  }, [session.transcript.length]);
+    setJump(value => ({
+      index: passageNumber - 1,
+      serial: (value?.serial || 0) + 1,
+      transcriptId: activeTranscript.id,
+    }));
+  }, [passages.length, activeTranscript.id]);
 
   const applySessionHash = useCallback((rawHash: string) => {
     const parsed = parseSessionHash(rawHash);
     if (!parsed) {
       setSelectedPassage(null);
+      setJump(null);
+      setMessage('');
       return;
     }
     if (parsed.kind === 'passage') {
@@ -93,15 +111,34 @@ export function SessionBody({
     }
     // `#t=` links are transcript-only: they scroll to and highlight the nearest
     // timestamped passage and never touch the recording player.
-    const nearest = findNearestPassageIndex(session.transcript, parsed.seconds);
+    const nearest = findNearestPassageIndex(passages, parsed.seconds);
     setSelectedPassage(nearest?.timed ? nearest.index + 1 : null);
     setMessage(formatTimeLinkAnnouncement(parsed.seconds, nearest ? { passage: nearest.index + 1, timed: nearest.timed } : null));
     if (nearest) {
-      setJump(value => ({ index: nearest.index, serial: (value?.serial || 0) + 1 }));
+      setJump(value => ({
+        index: nearest.index,
+        serial: (value?.serial || 0) + 1,
+        transcriptId: activeTranscript.id,
+      }));
     }
-  }, [jumpToPassage, session.transcript]);
+  }, [jumpToPassage, passages, activeTranscript.id]);
+
+  const ctxLocationSynced = txCtx?.locationSynced;
+  const ctxActiveHash = txCtx?.activeHash;
+  const ctxPassageJumpSerial = txCtx?.passageJumpSerial;
 
   useEffect(() => {
+    if (txCtx) {
+      if (!ctxLocationSynced) return;
+      if (ctxActiveHash) {
+        applySessionHash(ctxActiveHash);
+      } else {
+        setSelectedPassage(null);
+        setJump(null);
+        setMessage('');
+      }
+      return;
+    }
     if (typeof window === 'undefined') return;
     if (window.location.hash) {
       applySessionHash(window.location.hash);
@@ -109,14 +146,23 @@ export function SessionBody({
     const onHashChange = () => applySessionHash(window.location.hash);
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [applySessionHash]);
+  }, [txCtx, ctxLocationSynced, ctxActiveHash, activeTranscript.id, ctxPassageJumpSerial, applySessionHash]);
 
   const readPassage = (at: number | null) => {
-    trackArchiveEvent('transcript_jump', { recordingId: session.id, origin: session.origin, source: 'moment', action: 'read' });
-    const nearest = at !== null ? findNearestPassageIndex(session.transcript, at) : null;
+    trackArchiveEvent('transcript_jump', {
+      recordingId: session.id,
+      origin: activeTranscript.transcriptOrigin,
+      source: 'moment',
+      action: 'read',
+    });
+    const nearest = at !== null ? findNearestPassageIndex(passages, at) : null;
     const targetIndex = nearest ? nearest.index : 0;
     setMessage(nearest?.timed && at !== null ? `Showing the transcript near ${timeLabel(at)}. Use the source locator to check the exact passage.` : 'Showing the transcript. Use the source locator to check the exact passage in the downloadable original.');
-    setJump(value => ({ index: targetIndex, serial: (value?.serial || 0) + 1 }));
+    setJump(value => ({
+      index: targetIndex,
+      serial: (value?.serial || 0) + 1,
+      transcriptId: activeTranscript.id,
+    }));
   };
 
   return <>
@@ -135,41 +181,83 @@ export function SessionBody({
     {printCitation}
     <Transcript
       session={session}
+      activeTranscript={activeTranscript}
+      currentFrom={txCtx?.currentFrom ?? null}
       jump={jump}
       message={message}
       linkedIndex={linkedIndex}
-      onSelectPassage={jumpToPassage}
+      switchStatusMessage={txCtx?.switchStatusMessage ?? ''}
+      onSelectTranscript={txCtx?.selectTranscript}
+      onSelectPassage={passageNumber => {
+        if (txCtx) {
+          txCtx.selectPassageInActiveTranscript(passageNumber);
+        } else {
+          jumpToPassage(passageNumber);
+        }
+      }}
     />
   </>;
 }
 
 function Transcript({
   session,
+  activeTranscript,
+  currentFrom,
   jump,
   message,
   linkedIndex,
+  switchStatusMessage,
+  onSelectTranscript,
   onSelectPassage,
 }: {
   session: Session;
-  jump: { index: number; serial: number } | null;
+  activeTranscript: SessionTranscript;
+  currentFrom: string | null;
+  jump: { index: number; serial: number; transcriptId: string } | null;
   message: string;
   linkedIndex: number | null;
+  switchStatusMessage: string;
+  onSelectTranscript?: (transcriptId: string) => void;
   onSelectPassage: (passageNumber: number) => void;
 }) {
   const [query, setQuery] = useState('');
   const [isPrinting, setIsPrinting] = useState(false);
   const findEdited = useRef(false);
-  const hasChatNotation = session.origin === 'archived_research' || session.origin === 'talkbank_ai_draft';
+  const origin = activeTranscript.transcriptOrigin;
+  const passages = activeTranscript.passages;
+  const hasChatNotation = origin === 'archived_research' || origin === 'talkbank_ai_draft';
   const [showNotation, setShowNotation] = useState(false);
+  const effectiveShowNotation = hasChatNotation && showNotation;
   const [copiedPassage, setCopiedPassage] = useState<number | null>(null);
   const [copyMessage, setCopyMessage] = useState('');
-  const [manualCopy, setManualCopy] = useState<{ passage: number; url: string } | null>(null);
+  const [manualCopy, setManualCopy] = useState<{ passage: number; url: string; focusOnOpen: boolean } | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyRequestIdRef = useRef(0);
   const manualCopyInput = useRef<HTMLInputElement>(null);
+  const manualCopyTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const orderedTranscripts = useMemo(
+    () => getOrderedSessionTranscripts(session),
+    [session],
+  );
+  const isMultiTranscript = session.transcripts.length > 1;
 
   useEffect(() => () => {
+    copyRequestIdRef.current += 1;
     if (copyTimer.current) clearTimeout(copyTimer.current);
   }, []);
+
+  // Reset per-transcript passage copy state when switching transcripts or sessions.
+  useEffect(() => {
+    copyRequestIdRef.current += 1;
+    if (copyTimer.current) {
+      clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
+    setCopiedPassage(null);
+    setCopyMessage('');
+    setManualCopy(null);
+  }, [session.id, activeTranscript.id]);
 
   // Ensure print output always includes the full numbered transcript even when
   // the reader has an active Find filter, without modifying the screen query.
@@ -218,23 +306,36 @@ function Transcript({
   }, []);
 
   useEffect(() => {
-    if (manualCopy) {
+    if (manualCopy?.focusOnOpen) {
       manualCopyInput.current?.focus();
       manualCopyInput.current?.select();
     }
   }, [manualCopy]);
 
-  const [pendingFocus, setPendingFocus] = useState<{ index: number; serial: number } | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<{ index: number; serial: number; transcriptId: string } | null>(null);
   const rows = useRef(new Map<number, HTMLDivElement>());
 
   useEffect(() => {
-    if (!jump || !Number.isInteger(jump.index) || jump.index < 0 || jump.index >= session.transcript.length) return;
+    if (
+      !jump
+      || jump.transcriptId !== activeTranscript.id
+      || !Number.isInteger(jump.index)
+      || jump.index < 0
+      || jump.index >= passages.length
+    ) {
+      setPendingFocus(null);
+      return;
+    }
     setQuery('');
     setPendingFocus(jump);
-  }, [session.transcript.length, jump]);
+  }, [passages.length, jump, activeTranscript.id]);
 
   useEffect(() => {
     if (!pendingFocus) return;
+    if (pendingFocus.transcriptId !== activeTranscript.id) {
+      setPendingFocus(null);
+      return;
+    }
     const row = rows.current.get(pendingFocus.index);
     if (!row) return;
     row.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -245,12 +346,14 @@ function Transcript({
     });
     setPendingFocus(null);
     return () => window.cancelAnimationFrame(frame);
-  }, [pendingFocus, query]);
+  }, [pendingFocus, query, activeTranscript.id]);
 
-  const displayRows = useMemo(() => session.transcript.map((passage, index) => ({
-    passage, index, text: showNotation ? passage.text : readingText(passage, session.origin),
-    links: showNotation ? getNotationLinks(passage, session.origin) : [],
-  })), [session.origin, session.transcript, showNotation]);
+  const displayRows = useMemo(() => passages.map((passage, index) => ({
+    passage,
+    index,
+    text: effectiveShowNotation ? passage.text : readingText(passage, origin),
+    links: effectiveShowNotation ? getNotationLinks(passage, origin) : [],
+  })), [origin, passages, effectiveShowNotation]);
 
   const results = useMemo(() => displayRows.filter(({ passage, text }) => !query.trim() || `${passage.speaker || ''} ${text}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [displayRows, query]);
   const visibleRows = isPrinting ? displayRows : results;
@@ -260,30 +363,52 @@ function Transcript({
     if (!findEdited.current || !query.trim()) return;
     const timer = window.setTimeout(() => {
       findEdited.current = false;
-      trackArchiveEvent('transcript_find', { recordingId: session.id, origin: session.origin, queryLength: Math.min(300, query.trim().length), results: results.length, notation: showNotation });
+      trackArchiveEvent('transcript_find', {
+        recordingId: session.id,
+        origin,
+        queryLength: Math.min(300, query.trim().length),
+        results: results.length,
+        notation: effectiveShowNotation,
+      });
     }, 750);
     return () => window.clearTimeout(timer);
-  }, [session.id, session.origin, query, results.length, showNotation]);
+  }, [session.id, origin, query, results.length, effectiveShowNotation]);
 
-  const copyPassageLink = async (passageNumber: number) => {
+  const copyPassageLink = async (passageNumber: number, trigger: HTMLButtonElement | null) => {
+    const requestId = ++copyRequestIdRef.current;
     const slug = session.slug || session.id;
-    const url = formatCanonicalPassageUrl(slug, passageNumber, window.location.origin);
+    const url = formatCanonicalPassageUrl(slug, passageNumber, window.location.origin, activeTranscript.id);
+    const transcriptLabel = formatTranscriptCitationLabel(origin, activeTranscript.generation, activeTranscript.role);
+    manualCopyTriggerRef.current = trigger;
     setManualCopy(null);
     setCopyMessage('');
+    if (copyTimer.current) {
+      clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
         throw new Error('Clipboard unavailable');
       }
       await navigator.clipboard.writeText(url);
+      if (copyRequestIdRef.current !== requestId) return;
       setCopiedPassage(passageNumber);
-      setCopyMessage(`Copied link to passage ${passageNumber}.`);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
+      setCopyMessage(
+        isMultiTranscript
+          ? `Copied link to passage ${passageNumber} (${transcriptLabel}).`
+          : `Copied link to passage ${passageNumber}.`,
+      );
       copyTimer.current = setTimeout(() => {
+        if (copyRequestIdRef.current !== requestId) return;
         setCopiedPassage(current => (current === passageNumber ? null : current));
       }, 4000);
     } catch {
+      if (copyRequestIdRef.current !== requestId) return;
+      const focusOnOpen = typeof document !== 'undefined'
+        && trigger !== null
+        && document.activeElement === trigger;
       setCopiedPassage(null);
-      setManualCopy({ passage: passageNumber, url });
+      setManualCopy({ passage: passageNumber, url, focusOnOpen });
       setCopyMessage(`Could not copy automatically. Select and copy the link to passage ${passageNumber} below.`);
     }
   };
@@ -292,8 +417,18 @@ function Transcript({
     <div className="section-heading">
       <h2 id="transcript-heading">Transcript</h2>
       <div className="transcript-provenance-badges">
-        <span className={`origin-badge ${session.origin}`}>{transcriptOriginLabels[session.origin]}</span>
-        {session.origin !== 'archived_research' && (
+        <span className={`origin-badge ${origin}`}>{transcriptOriginLabels[origin]}</span>
+        {isMultiTranscript && (
+          <span className="small muted transcript-active-meta">
+            {[
+              activeTranscript.generation ? `Generation ${activeTranscript.generation}` : null,
+              formatTranscriptRoleLabel(activeTranscript.role),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+        {origin !== 'archived_research' && (
           <a className="small provenance-link" href="/about#transcript-origins">
             Unreviewed machine transcription
           </a>
@@ -301,16 +436,70 @@ function Transcript({
       </div>
     </div>
     <p className="small muted">
-      {session.origin === 'archived_research'
+      {origin === 'archived_research'
         ? <>Readable view of the archived research transcript; full CHAT notation stays in the downloadable source.{' '}<a href="/about#transcript-origins">Learn more</a></>
         : <>Unreviewed machine draft — check the recording before treating wording or speakers as evidence.{' '}<a href="/about#transcript-origins">Learn more</a></>}
     </p>
+    {isMultiTranscript && (
+      <div
+        id="transcript-switcher"
+        className="transcript-switcher"
+        role="group"
+        aria-labelledby="transcript-switcher-label"
+        aria-describedby="transcript-switcher-help"
+      >
+        <div className="transcript-switcher-header">
+          <p id="transcript-switcher-label" className="transcript-switcher-label">
+            Transcripts in this session ({session.transcripts.length})
+          </p>
+        </div>
+        <div className="transcript-switcher-options">
+          {orderedTranscripts.map(candidate => {
+            const isSelected = candidate.id === activeTranscript.id;
+            const tags: string[] = [];
+            if (candidate.id === session.defaultTranscriptId) tags.push('default');
+            if (candidate.id === session.originalTranscriptId) tags.push('original');
+            return (
+              <button
+                key={candidate.id}
+                type="button"
+                className="button secondary transcript-switcher-button"
+                aria-pressed={isSelected}
+                onClick={() => onSelectTranscript?.(candidate.id)}
+              >
+                <span className="transcript-switcher-name">
+                  {formatTranscriptOriginLabel(candidate.transcriptOrigin)}
+                  {candidate.generation ? ` · generation ${candidate.generation}` : ''}
+                  {` · ${formatTranscriptRoleLabel(candidate.role)}`}
+                </span>
+                {tags.length > 0 && (
+                  <span className="transcript-switcher-meta">
+                    ({tags.join(', ')})
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p id="transcript-switcher-help" className="small muted transcript-switcher-help">
+          Switching updates the displayed transcript, citations, and URL. Unqualified passage links still resolve to the original transcript.
+        </p>
+        <p
+          className="small muted transcript-switch-status"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {switchStatusMessage}
+        </p>
+      </div>
+    )}
     {hasChatNotation ? <div className="transcript-view-controls"><label className="follow-control"><input type="checkbox" checked={showNotation} aria-describedby="transcript-notation-help" onChange={event => {
       setShowNotation(event.target.checked);
-      trackArchiveEvent('notation_toggle', { recordingId: session.id, origin: session.origin, enabled: event.target.checked });
-    }} />Show linguistic notation</label><p id="transcript-notation-help" className="small muted">Displays stored CHAT codes and notes without altering source files.</p>{showNotation && <p className="small muted">Linked symbols search matching passages across all transcripts.</p>}</div> : <p className="small muted transcript-view-controls">Local AI draft displayed as generated (no CHAT notation layer).</p>}
+      trackArchiveEvent('notation_toggle', { recordingId: session.id, origin, enabled: event.target.checked });
+    }} />Show linguistic notation</label><p id="transcript-notation-help" className="small muted">Displays stored CHAT codes and notes without altering source files.</p>{effectiveShowNotation && <p className="small muted">Linked symbols search matching passages across all transcripts.</p>}</div> : <p className="small muted transcript-view-controls">Local AI draft displayed as generated (no CHAT notation layer).</p>}
     <div className="transcript-search field"><label htmlFor="transcript-query">Find within this transcript</label><div className="search-input"><Search size={18} aria-hidden="true" /><input id="transcript-query" type="search" value={query} onChange={event => { findEdited.current = true; setQuery(event.target.value); }} placeholder="A word, name, or phrase" autoComplete="off" spellCheck={false} aria-describedby="transcript-search-help" /></div><p id="transcript-search-help" className="small muted">Searches displayed text and speaker labels.</p></div>
-    <p className="small muted" role="status">{activeQuery.trim() ? `${results.length.toLocaleString()} matching ${results.length === 1 ? 'passage' : 'passages'}` : `${session.transcript.length.toLocaleString()} transcript ${session.transcript.length === 1 ? 'passage' : 'passages'}`}</p>
+    <p className="small muted" role="status">{activeQuery.trim() ? `${results.length.toLocaleString()} matching ${results.length === 1 ? 'passage' : 'passages'}` : `${passages.length.toLocaleString()} transcript ${passages.length === 1 ? 'passage' : 'passages'}`}</p>
     <p className="small muted transcript-live-status" role="status" aria-live="polite" aria-atomic="true">{message}</p>
     <p className="small muted transcript-copy-status" role="status" aria-live="polite" aria-atomic="true">{copyMessage}</p>
     {manualCopy && (
@@ -321,7 +510,14 @@ function Transcript({
           <button
             type="button"
             className="button secondary"
-            onClick={() => setManualCopy(null)}
+            onClick={() => {
+              const returnTarget = manualCopyTriggerRef.current;
+              manualCopyTriggerRef.current = null;
+              setManualCopy(null);
+              if (returnTarget && returnTarget.isConnected) {
+                returnTarget.focus();
+              }
+            }}
           >
             <X size={16} aria-hidden="true" />Close
           </button>
@@ -332,22 +528,28 @@ function Transcript({
       {visibleRows.map(({ passage, index, text, links }) => {
         const passageNumber = index + 1;
         const isCopied = copiedPassage === passageNumber;
+        const anchorParams = new URLSearchParams();
+        anchorParams.set('transcript', activeTranscript.id);
+        if (currentFrom) anchorParams.set('from', currentFrom);
+        const anchorHref = `?${anchorParams.toString()}#p${passageNumber}`;
         return (
           <div
             className={`transcript-line${linkedIndex === index ? ' is-linked' : ''}`}
             id={`p${passageNumber}`}
-            key={index}
+            key={`${activeTranscript.id}-${index}`}
             tabIndex={-1}
             ref={node => { if (node) rows.current.set(index, node); else rows.current.delete(index); }}
           >
             <div className="transcript-cue">
               <a
                 className="passage-anchor"
-                href={`#p${passageNumber}`}
-                onClick={() => {
-                  if (window.location.hash.toLowerCase() === `#p${passageNumber}`) {
-                    onSelectPassage(passageNumber);
+                href={anchorHref}
+                onClick={event => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                    return;
                   }
+                  event.preventDefault();
+                  onSelectPassage(passageNumber);
                 }}
               >
                 <span className="sr-only">Passage </span><span aria-hidden="true">#</span>{passageNumber}
@@ -360,7 +562,7 @@ function Transcript({
               {passage.speaker && <span className="speaker">{passage.speaker}: </span>}
               <TranscriptText
                 sessionId={session.id}
-                origin={session.origin}
+                origin={origin}
                 text={text}
                 query={activeQuery}
                 links={links}
@@ -370,7 +572,7 @@ function Transcript({
               <button
                 type="button"
                 className="text-button passage-copy-button"
-                onClick={() => void copyPassageLink(passageNumber)}
+                onClick={event => void copyPassageLink(passageNumber, event.currentTarget)}
                 aria-label={isCopied ? `Copied link to passage ${passageNumber}` : `Copy link to passage ${passageNumber}`}
               >
                 {isCopied ? <Check size={14} aria-hidden="true" /> : <Link2 size={14} aria-hidden="true" />}
@@ -387,6 +589,8 @@ function Transcript({
 }
 
 export function SessionSources({ session }: { session: Session }) {
+  const txCtx = useSessionTranscript();
+  const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const wasOpenBeforePrintRef = useRef<boolean | null>(null);
 
@@ -416,16 +620,16 @@ export function SessionSources({ session }: { session: Session }) {
         wasOpenBeforePrintRef.current = null;
       }
     };
-  }, [session.id]);
+  }, [session.id, activeTranscript.id]);
 
   return <section className="source-section" aria-labelledby="sources-heading">
     <h2 id="sources-heading">Sources &amp; reading notes</h2>
     {session.limits.length > 0 && <ul className="reading-notes">{session.limits.map((limit, index) => <li key={index}>{limit}</li>)}</ul>}
-    <div className="source-downloads">{session.sources.map(source => <a key={source.id} href={`/api/assets/${encodeURIComponent(source.id)}`} className="text-link download-link" download={source.name} referrerPolicy="no-referrer" onClick={() => {
+    <div className="source-downloads">{activeTranscript.sources.map(source => <a key={source.id} href={`/api/assets/${encodeURIComponent(source.id)}`} className="text-link download-link" download={source.name} referrerPolicy="no-referrer" onClick={() => {
       const format = ['cha', 'txt', 'json', 'vtt', 'md', 'html'].includes(source.format.toLowerCase()) ? source.format.toLowerCase() : 'other';
       const category = format === 'cha' ? 'chat' : ['txt', 'json', 'vtt'].includes(format) ? 'transcript' : ['md', 'html'].includes(format) ? 'guide' : 'other';
-      trackArchiveEvent('source_download', { recordingId: session.id, origin: session.origin, format, category });
+      trackArchiveEvent('source_download', { recordingId: session.id, origin: activeTranscript.transcriptOrigin, format, category });
     }}><Download size={18} aria-hidden="true" /><span><strong>{source.label}</strong><span className="small muted">{source.name} · {source.format.toUpperCase()}</span></span></a>)}</div>
-    <details ref={detailsRef} className="technical-notes"><summary>Source identification</summary><p>{session.association}</p><p><strong>Source file: </strong><code>{session.sourceName}</code></p>{session.ages.length > 0 && <p><strong>Stored age notation (CHAT): </strong>{session.ages.join(' / ')}</p>}{session.ages.length === 0 && session.inferredAge && <p><strong>Inferred age notation (from filename): </strong>{session.inferredAge}</p>}<p className="small">Source SHA-256</p><code>{session.sourceSha256}</code></details>
+    <details ref={detailsRef} className="technical-notes"><summary>Source identification</summary><p>{session.association}</p><p><strong>Source file: </strong><code>{activeTranscript.sourceName}</code></p>{session.ages.length > 0 && <p><strong>Stored age notation (CHAT): </strong>{session.ages.join(' / ')}</p>}{session.ages.length === 0 && session.inferredAge && <p><strong>Inferred age notation (from filename): </strong>{session.inferredAge}</p>}<p className="small">Source SHA-256</p><code>{activeTranscript.sourceSha256}</code></details>
   </section>;
 }

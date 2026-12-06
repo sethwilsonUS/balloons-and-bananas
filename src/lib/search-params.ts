@@ -1,4 +1,5 @@
 import { isValidAgeMonths, parseAgeMonthsParam } from './age';
+import { isValidTranscriptId } from './citations';
 import { CONCORDANCE_PAGE_SIZE, isConcordancePageSize } from './concordance';
 import { isLinguisticMarkerId, isLinguisticSpeaker, type LinguisticMarkerId, type LinguisticSpeaker } from './linguistic-markers';
 import { isSearchSort, isSearchView, isTranscriptOrigin, pageSizeForView, type SearchView } from './results-view';
@@ -304,23 +305,30 @@ export function isSafeSearchReturnPath(value: string | undefined): value is stri
 }
 
 /**
- * Build a session link from `/search`, appending a validated `?from=` search return
- * path and `#p<N>` fragment when the result targets a specific transcript passage.
+ * Build a session link from `/search`, appending a validated `transcript`,
+ * `?from=` search return path, and `#p<N>` fragment when targeting a passage.
  */
 export function buildSessionHrefFromSearch(
   slug: string,
-  options: { passage?: number; returnTo?: string } = {},
+  options: { passage?: number; transcript?: string; returnTo?: string } = {},
 ): string {
   const base = `/sessions/${encodeURIComponent(slug)}`;
-  const fromQuery = isSafeSearchReturnPath(options.returnTo)
-    ? `?from=${encodeURIComponent(options.returnTo)}`
-    : '';
-  const passageHash = typeof options.passage === 'number'
+  const validPassage = typeof options.passage === 'number'
     && Number.isSafeInteger(options.passage)
     && options.passage >= 1
-    ? `#p${options.passage}`
-    : '';
-  return `${base}${fromQuery}${passageHash}`;
+    ? options.passage
+    : null;
+  const params = new URLSearchParams();
+  const cleanTranscript = options.transcript?.trim();
+  if (validPassage !== null && cleanTranscript) {
+    params.set('transcript', cleanTranscript);
+  }
+  if (isSafeSearchReturnPath(options.returnTo)) {
+    params.set('from', options.returnTo);
+  }
+  const query = params.toString();
+  const passageHash = validPassage !== null ? `#p${validPassage}` : '';
+  return `${base}${query ? `?${query}` : ''}${passageHash}`;
 }
 
 function parseRecording(raw: unknown): Recording | null {
@@ -446,17 +454,32 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
       return null;
     }
   }
+  let matchedTranscriptId: string | undefined;
+  if (raw.matchedTranscriptId !== undefined) {
+    if (typeof raw.matchedTranscriptId !== 'string') {
+      return null;
+    }
+    const trimmedTranscriptId = raw.matchedTranscriptId.trim();
+    if (!isValidTranscriptId(trimmedTranscriptId)) {
+      return null;
+    }
+    matchedTranscriptId = trimmedTranscriptId;
+  }
   let linguisticEvidence: LinguisticEvidence | undefined;
   if (raw.linguisticEvidence !== undefined) {
     const parsedEvidence = parseLinguisticEvidence(raw.linguisticEvidence);
     if (!parsedEvidence) return null;
     linguisticEvidence = parsedEvidence;
   }
+  if ((raw.matchedPassage !== undefined || linguisticEvidence !== undefined) && !matchedTranscriptId) {
+    return null;
+  }
   return {
     session,
     excerpt: raw.excerpt,
     matchedIn: raw.matchedIn,
     ...(raw.matchedPassage !== undefined ? { matchedPassage: raw.matchedPassage } : {}),
+    ...(matchedTranscriptId !== undefined ? { matchedTranscriptId } : {}),
     ...(linguisticEvidence !== undefined ? { linguisticEvidence } : {}),
   };
 }
@@ -500,6 +523,8 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     || typeof raw.sessionTitle !== 'string'
     || typeof raw.sourceName !== 'string'
     || !isTranscriptOrigin(raw.origin)
+    || typeof raw.transcriptId !== 'string'
+    || !isValidTranscriptId(raw.transcriptId.trim())
     || !isStringArray(raw.ages)
     || (raw.inferredAge !== null && typeof raw.inferredAge !== 'string')
     || typeof raw.passageNumber !== 'number' || !Number.isSafeInteger(raw.passageNumber) || raw.passageNumber < 1
@@ -517,6 +542,7 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
     sessionTitle: raw.sessionTitle,
     sourceName: raw.sourceName,
     origin: raw.origin,
+    transcriptId: raw.transcriptId.trim(),
     ages: raw.ages,
     inferredAge: raw.inferredAge,
     passageNumber: raw.passageNumber,

@@ -1,5 +1,5 @@
 import { ARCHIVE_NAME } from './site';
-import type { TranscriptOrigin } from './types';
+import type { TranscriptOrigin, TranscriptRole } from './types';
 
 export type CitationFormat = 'chicago' | 'apa' | 'bibtex';
 
@@ -52,6 +52,9 @@ export interface CitationSessionInput {
   inferredAge: string | null;
   dates: readonly string[];
   origin: TranscriptOrigin;
+  transcriptId: string;
+  generation?: string | null;
+  role?: TranscriptRole;
 }
 
 export interface CitationOptions {
@@ -190,6 +193,26 @@ function assertValidSlug(slug: string): string {
   return trimmed;
 }
 
+export const TRANSCRIPT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Validate a transcript machine ID token (`archived-research`, `v1`, `v2-primary`, etc.). */
+export function isValidTranscriptId(value: string): boolean {
+  return TRANSCRIPT_ID_RE.test(value);
+}
+
+function assertValidTranscriptId(transcriptId: string): string {
+  const trimmed = transcriptId.trim();
+  if (!trimmed || !isValidTranscriptId(trimmed)) {
+    throw new RangeError('Citation transcript ID must be a valid non-empty lowercase token.');
+  }
+  return trimmed;
+}
+
+function normalizeOptionalTranscriptId(transcriptId?: string | null): string | null {
+  if (transcriptId === undefined || transcriptId === null) return null;
+  return assertValidTranscriptId(transcriptId);
+}
+
 function normalizePassageNumber(passageNumber?: number | null): number | null {
   if (passageNumber === undefined || passageNumber === null) return null;
   if (typeof passageNumber !== 'number' || !Number.isSafeInteger(passageNumber) || passageNumber < 1) {
@@ -199,17 +222,22 @@ function normalizePassageNumber(passageNumber?: number | null): number | null {
 }
 
 /**
- * Format the canonical URL for a session (`/sessions/<slug>`) or passage
- * (`/sessions/<slug>#p<N>`), prepending a validated HTTP(S) origin when given.
+ * Format the canonical URL for a session (`/sessions/<slug>`), a transcript
+ * (`/sessions/<slug>?transcript=<id>`), or a transcript-qualified passage
+ * (`/sessions/<slug>?transcript=<id>#p<N>`), prepending a validated HTTP(S) origin when given.
  */
 export function formatCanonicalCitationUrl(
   slug: string,
   passageNumber?: number | null,
   origin?: string | null,
+  transcriptId?: string | null,
 ): string {
   const cleanSlug = assertValidSlug(slug);
   const validPassage = normalizePassageNumber(passageNumber);
-  const relative = `/sessions/${encodeURIComponent(cleanSlug)}${validPassage === null ? '' : `#p${validPassage}`}`;
+  const cleanTranscriptId = normalizeOptionalTranscriptId(transcriptId);
+  const query = cleanTranscriptId ? `?transcript=${encodeURIComponent(cleanTranscriptId)}` : '';
+  const hash = validPassage === null ? '' : `#p${validPassage}`;
+  const relative = `/sessions/${encodeURIComponent(cleanSlug)}${query}${hash}`;
 
   const trimmedOrigin = origin?.trim();
   if (!trimmedOrigin) return relative;
@@ -227,20 +255,30 @@ export function formatCanonicalCitationUrl(
 
 /**
  * Build a deterministic, BibTeX-safe citation key:
- * `sethtapes_<sanitizedSlug>` or `sethtapes_<sanitizedSlug>_p<N>` (e.g. `sethtapes_010626_p42`).
- * Slug punctuation maps to hyphens (`-`) while `_p<N>` is reserved for the passage
- * suffix so no session slug (such as `010626-p42`) can collide with a passage key.
+ * `sethtapes_<sanitizedSlug>_<sanitizedTranscript>` or
+ * `sethtapes_<sanitizedSlug>_<sanitizedTranscript>_p<N>`
+ * (e.g. `sethtapes_010626_archived-research_p42`).
+ * Slug and transcript punctuation map to hyphens (`-`) while `_` separates
+ * `<slug>`, `<transcript>`, and `p<N>` so no slug can collide with a transcript or passage key.
  */
-export function formatBibtexKey(slug: string, passageNumber?: number | null): string {
+export function formatBibtexKey(
+  slug: string,
+  passageNumber?: number | null,
+  transcriptId?: string | null,
+): string {
   const cleanSlug = assertValidSlug(slug);
   const validPassage = normalizePassageNumber(passageNumber);
-  const sanitized = cleanSlug
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'session';
+  const cleanTranscriptId = normalizeOptionalTranscriptId(transcriptId);
+  const sanitizeToken = (token: string, fallback: string) =>
+    token
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || fallback;
+  const sanitizedSlug = sanitizeToken(cleanSlug, 'session');
+  const sanitizedTranscript = cleanTranscriptId ? `_${sanitizeToken(cleanTranscriptId, 'transcript')}` : '';
   return validPassage === null
-    ? `sethtapes_${sanitized}`
-    : `sethtapes_${sanitized}_p${validPassage}`;
+    ? `sethtapes_${sanitizedSlug}${sanitizedTranscript}`
+    : `sethtapes_${sanitizedSlug}${sanitizedTranscript}_p${validPassage}`;
 }
 
 const BIBTEX_ESCAPE_MAP: Record<string, string> = {
@@ -272,18 +310,63 @@ function escapeBibtexUrl(url: string): string {
     .replace(/\}/g, '%7D');
 }
 
+/** Format the concise transcript phrase included in citation titles (`"session, transcript, passage N"`). */
+export function formatTranscriptCitationLabel(
+  origin: TranscriptOrigin,
+  generation?: string | null,
+  role?: TranscriptRole,
+): string {
+  const cleanGen = generation?.trim() || null;
+  const qualifiers = [cleanGen ? `generation ${cleanGen}` : null, role ?? null].filter(Boolean);
+  switch (origin) {
+    case 'archived_research':
+      return role && role !== 'source'
+        ? `archived research transcript (${role})`
+        : 'archived research transcript';
+    case 'talkbank_ai_draft':
+      return role && role !== 'source'
+        ? `TalkBank AI draft (${role})`
+        : 'TalkBank AI draft';
+    case 'local_ai_draft':
+      return qualifiers.length > 0
+        ? `collection AI draft (${qualifiers.join(', ')})`
+        : 'collection AI draft';
+  }
+}
+
 /** Format the provenance phrase for a transcript origin, marking AI drafts as unreviewed. */
-export function formatOriginCitationDescription(origin: TranscriptOrigin): {
+export function formatOriginCitationDescription(
+  origin: TranscriptOrigin,
+  generation?: string | null,
+  role?: TranscriptRole,
+): {
   sentence: string;
   isAiDraft: boolean;
 } {
+  const cleanGen = generation?.trim() || null;
+  const qualifiers = [cleanGen ? `generation ${cleanGen}` : null, role ?? null].filter(Boolean);
   switch (origin) {
     case 'archived_research':
-      return { sentence: 'Archived research transcript', isAiDraft: false };
+      return {
+        sentence: role && role !== 'source'
+          ? `Archived research transcript (${role})`
+          : 'Archived research transcript',
+        isAiDraft: false,
+      };
     case 'talkbank_ai_draft':
-      return { sentence: `TalkBank AI draft ${AI_DRAFT_QUALIFIER}`, isAiDraft: true };
+      return {
+        sentence: role && role !== 'source'
+          ? `TalkBank AI draft, ${role} ${AI_DRAFT_QUALIFIER}`
+          : `TalkBank AI draft ${AI_DRAFT_QUALIFIER}`,
+        isAiDraft: true,
+      };
     case 'local_ai_draft':
-      return { sentence: `Local AI draft ${AI_DRAFT_QUALIFIER}`, isAiDraft: true };
+      return {
+        sentence: qualifiers.length > 0
+          ? `Collection AI draft, ${qualifiers.join(', ')} ${AI_DRAFT_QUALIFIER}`
+          : `Collection AI draft ${AI_DRAFT_QUALIFIER}`,
+        isAiDraft: true,
+      };
   }
 }
 
@@ -371,20 +454,22 @@ export function buildSessionCitations(
   options: CitationOptions = {},
 ): SessionCitations {
   const slug = assertValidSlug(session.slug);
+  const transcriptId = assertValidTranscriptId(session.transcriptId);
   const passageNumber = normalizePassageNumber(options.passageNumber);
   const accessDate = resolveAccessDate(options.accessDate);
   const accessDateIso = formatCalendarDateIso(accessDate);
   const accessDateReadable = formatCalendarDateReadable(accessDate);
-  const url = formatCanonicalCitationUrl(slug, passageNumber, options.origin);
-  const bibtexKey = formatBibtexKey(slug, passageNumber);
+  const url = formatCanonicalCitationUrl(slug, passageNumber, options.origin, transcriptId);
+  const bibtexKey = formatBibtexKey(slug, passageNumber, transcriptId);
 
+  const transcriptLabel = formatTranscriptCitationLabel(session.origin, session.generation, session.role);
   const targetLabel = passageNumber === null
-    ? `Session ${slug}`
-    : `Session ${slug}, passage ${passageNumber}`;
+    ? `Session ${slug}, ${transcriptLabel}`
+    : `Session ${slug}, ${transcriptLabel}, passage ${passageNumber}`;
 
   const age = resolveAgeMetadata(session);
   const dates = resolveRecordingDates(session.dates);
-  const originInfo = formatOriginCitationDescription(session.origin);
+  const originInfo = formatOriginCitationDescription(session.origin, session.generation, session.role);
 
   const corpusPhrase = `${CORPUS_TITLE} (TalkBank, ${CORPUS_DOI_URL}), via ${ARCHIVE_NAME}`;
 

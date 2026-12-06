@@ -1,10 +1,12 @@
 'use client';
 
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { trackArchiveEvent } from '../lib/analytics';
+import { getDefaultTranscript } from '../lib/sessions';
 import type { Session } from '../lib/types';
 import ArchiveAnalytics from './ArchiveAnalytics';
 import { SessionBody, SessionSources } from './SessionDetail';
+import { useSessionTranscript } from './SessionTranscriptContext';
 
 export default function SessionPageClient({
   session,
@@ -13,9 +15,21 @@ export default function SessionPageClient({
   session: Session;
   printCitation?: ReactNode;
 }) {
+  const txCtx = useSessionTranscript();
+  const activeTranscript = txCtx?.activeTranscript ?? getDefaultTranscript(session);
+  const locationSynced = txCtx ? txCtx.locationSynced : true;
+  const activeOrigin = activeTranscript.transcriptOrigin;
+  const recordedSessionIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    trackArchiveEvent('recording_view', { recordingId: session.id, origin: session.origin });
-  }, [session.id, session.origin]);
+    if (!locationSynced) return;
+    if (recordedSessionIdRef.current === session.id) return;
+    recordedSessionIdRef.current = session.id;
+    trackArchiveEvent('recording_view', {
+      recordingId: session.id,
+      origin: activeOrigin,
+    });
+  }, [session.id, locationSynced, activeOrigin]);
 
   return (
     <>

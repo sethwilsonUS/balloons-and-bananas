@@ -59,6 +59,7 @@ export default function ConcordanceTable({
           {concordance.rows.map(row => {
             const href = buildSessionHrefFromSearch(row.sessionSlug, {
               passage: row.passageNumber,
+              transcript: row.transcriptId,
               returnTo,
             });
             const openProperties = {

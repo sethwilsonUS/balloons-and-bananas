@@ -187,6 +187,14 @@ test('buildSessionHrefFromSearch appends validated returnTo and #p<N> passage an
     '/sessions/020604-local?from=%2Fsearch%3Fq%3Dpier#p3',
   );
   assert.equal(
+    buildSessionHrefFromSearch('020912-pinwheel', {
+      passage: 3,
+      transcript: 'v2-primary',
+      returnTo: '/search?q=silver+ribbon',
+    }),
+    '/sessions/020912-pinwheel?transcript=v2-primary&from=%2Fsearch%3Fq%3Dsilver%2Bribbon#p3',
+  );
+  assert.equal(
     buildSessionHrefFromSearch('010815', { returnTo: '/search' }),
     '/sessions/010815?from=%2Fsearch',
   );
@@ -260,6 +268,7 @@ test('parseSearchResponse validates the /api/search response boundary and reject
       {
         matchedIn: 'transcript',
         matchedPassage: 3,
+        matchedTranscriptId: 'v1',
         excerpt: 'Can the blue locomotive meet the ferry at the pier?',
         session: {
           id: 'fixture-020604-lighthouse',
@@ -289,9 +298,10 @@ test('parseSearchResponse validates the /api/search response boundary and reject
   assert.ok(parsed);
   assert.equal(parsed.total, 1);
   assert.equal(parsed.results[0].matchedPassage, 3);
+  assert.equal(parsed.results[0].matchedTranscriptId, 'v1');
   assert.equal(parsed.results[0].session.slug, '020604-local');
 
-  // Negative boundary cases: malformed outer fields, missing session, invalid origin, invalid matchedPassage.
+  // Negative boundary cases: malformed outer fields, missing session, invalid origin, invalid matchedPassage, missing/invalid matchedTranscriptId.
   for (const malformed of [
     null,
     [],
@@ -303,12 +313,30 @@ test('parseSearchResponse validates the /api/search response boundary and reject
     { ...validPayload, results: [{}] },
     { ...validPayload, results: [{ ...validPayload.results[0], matchedIn: 'unknown' }] },
     { ...validPayload, results: [{ ...validPayload.results[0], matchedPassage: 0 }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptId: undefined }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptId: '   ' }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], matchedTranscriptId: 'V1_bad' }] },
+    { ...validPayload, results: [{ ...validPayload.results[0], matchedPassage: undefined, matchedTranscriptId: undefined }] },
     { ...validPayload, results: [{ ...validPayload.results[0], session: { ...validPayload.results[0].session, origin: 'bogus' } }] },
     { ...validPayload, results: [{ ...validPayload.results[0], session: { ...validPayload.results[0].session, topics: 'not-an-array' } }] },
     { ...validPayload, results: [{ ...validPayload.results[0], linguisticEvidence: { marker: 'bogus', count: 1, examples: [] } }] },
   ]) {
     assert.equal(parseSearchResponse(malformed), null, `Expected malformed payload to be rejected: ${JSON.stringify(malformed)}`);
   }
+
+  // Guide/browse results without matchedPassage or linguisticEvidence may omit matchedTranscriptId.
+  const guideWithoutTranscriptId = parseSearchResponse({
+    ...validPayload,
+    results: [
+      {
+        matchedIn: 'guide',
+        excerpt: 'Synthetic overview.',
+        session: validPayload.results[0].session,
+      },
+    ],
+  });
+  assert.ok(guideWithoutTranscriptId);
+  assert.equal(guideWithoutTranscriptId.results[0].matchedTranscriptId, undefined);
 });
 
 test('view=concordance URL state parses, serializes, omits sort, preserves speaker scope, and maps cleanly to /api/concordance', () => {
@@ -372,6 +400,7 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
         sessionTitle: 'Blue locomotive and wooden bridge',
         sourceName: '010815.cha',
         origin: 'archived_research',
+        transcriptId: 'archived-research',
         ages: ['1;08.15'],
         inferredAge: null,
         passageNumber: 1,
@@ -387,6 +416,7 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
         sessionTitle: 'Paper lighthouse and harbor bells',
         sourceName: '020604-local.json',
         origin: 'local_ai_draft',
+        transcriptId: 'v1',
         ages: [],
         inferredAge: '2;06.04',
         passageNumber: 3,
@@ -433,6 +463,10 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
     { ...validPayload, rows: [{ ...validPayload.rows[0], start: -1 }] },
     { ...validPayload, rows: [{ ...validPayload.rows[0], match: '' }] },
     { ...validPayload, rows: [{ ...validPayload.rows[0], ages: '1;08.15' }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: undefined }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: '' }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: 'BAD_ID' }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: 123 }] },
   ]) {
     assert.equal(parseConcordanceResponse(malformed), null, `Expected malformed concordance payload to be rejected: ${JSON.stringify(malformed)}`);
   }

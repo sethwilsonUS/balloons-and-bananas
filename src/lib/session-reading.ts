@@ -1,5 +1,6 @@
 import { compareSessionsByAge, formatAge } from './age';
 import { formatDurationWords } from './audio-player';
+import { formatCanonicalCitationUrl } from './citations';
 import { isLinguisticMarkerId } from './linguistic-markers';
 import type { Passage, Session } from './types';
 
@@ -277,7 +278,12 @@ export function getBackToResultsHref(
   return DEFAULT_BACK_TO_RESULTS_HREF;
 }
 
-/** Build the canonical absolute URL for a numbered transcript passage. */
-export function formatCanonicalPassageUrl(slug: string, passageNumber: number, origin: string): string {
-  return new URL(`/sessions/${encodeURIComponent(slug)}#p${passageNumber}`, origin).toString();
+/** Build the canonical absolute (or root-relative) URL for a numbered transcript passage. */
+export function formatCanonicalPassageUrl(
+  slug: string,
+  passageNumber: number,
+  origin: string,
+  transcriptId?: string | null,
+): string {
+  return formatCanonicalCitationUrl(slug, passageNumber, origin, transcriptId);
 }

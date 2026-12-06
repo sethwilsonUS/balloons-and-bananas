@@ -110,9 +110,9 @@ test('print media hides navigation, audio player, interactive buttons, and open 
   const printCitation = page.locator('.print-citation-section');
   await expect(printCitation).toBeVisible();
   await expect(printCitation).toContainText('Peters, Ann, and Bob Wilson.');
-  await expect(printCitation).toContainText('"Session 010815" (age 1;08.15; recorded January 15, 1983).');
+  await expect(printCitation).toContainText('"Session 010815, archived research transcript" (age 1;08.15; recorded January 15, 1983).');
   await expect(printCitation).toContainText('Archived research transcript.');
-  await expect(printCitation).toContainText(`${baseURL}/sessions/010815`);
+  await expect(printCitation).toContainText(`${baseURL}/sessions/010815?transcript=archived-research`);
   await expect(printCitation).not.toContainText('Blue locomotive and wooden bridge');
 
   // Every transcript passage is visible with passage numbers and plain-text timestamps (no button).
@@ -218,10 +218,10 @@ test('Chromium PDF render of fixture sessions contains all required sections in 
     { label: 'Moment 2', needle: 'Counting station lanterns' },
     { label: 'Citation heading', needle: 'Citation' },
     { label: 'Chicago citation author', needle: 'Peters, Ann, and Bob Wilson.' },
-    { label: 'Chicago citation target', needle: '"Session 010815" (age 1;08.15; recorded January 15, 1983).' },
+    { label: 'Chicago citation target', needle: '"Session 010815, archived research transcript" (age 1;08.15; recorded January 15, 1983).' },
     { label: 'Chicago citation corpus DOI', needle: 'https://doi.org/10.21415/T5NS4D' },
     { label: 'Explicit page URL label', needle: 'Page URL:' },
-    { label: 'Canonical page URL in citation block', needle: `${baseURL}/sessions/010815` },
+    { label: 'Canonical page URL in citation block', needle: `${baseURL}/sessions/010815?transcript=archived-research` },
     { label: 'Transcript heading', needle: 'Transcript' },
     { label: 'Passage #1', needle: /#\s*1\b/ },
     { label: 'Passage #1 timestamp', needle: '0:00' },
@@ -267,9 +267,9 @@ test('Chromium PDF render of fixture sessions contains all required sections in 
     { label: 'AI catalog inferred age', needle: 'inferred from filename' },
     { label: 'AI guide overview', needle: 'folding a paper lighthouse' },
     { label: 'AI moments', needle: 'Harbor bell chorus' },
-    { label: 'AI Chicago citation inferred age', needle: '"Session 020604-local" (inferred age 2;06.04).' },
-    { label: 'AI Chicago citation unreviewed qualifier', needle: 'Local AI draft (machine transcription, unreviewed).' },
-    { label: 'AI canonical URL', needle: `${baseURL}/sessions/020604-local` },
+    { label: 'AI Chicago citation inferred age', needle: '"Session 020604-local, collection AI draft (generation v1, primary)" (inferred age 2;06.04).' },
+    { label: 'AI Chicago citation unreviewed qualifier', needle: 'Collection AI draft, generation v1, primary (machine transcription, unreviewed).' },
+    { label: 'AI canonical URL', needle: `${baseURL}/sessions/020604-local?transcript=v1` },
     { label: 'AI transcript passage #1', needle: 'Ring the harbor bell once for the morning ferry.' },
     { label: 'AI transcript passage #3', needle: 'Can the blue locomotive meet the ferry at the pier?' },
     { label: 'AI expanded source file', needle: '020604-local.json' },
@@ -291,7 +291,7 @@ test('Chromium PDF render of fixture sessions contains all required sections in 
   expectOrderedSubstrings(unagedPdfText, [
     { label: 'Unaged print header', needle: 'The Seth Tapes · Session 011103' },
     { label: 'Unaged catalog record', needle: 'None associated (transcript only)' },
-    { label: 'Unaged Chicago citation', needle: '"Session 011103" (recorded April 3, 1983).' },
+    { label: 'Unaged Chicago citation', needle: '"Session 011103, archived research transcript" (recorded April 3, 1983).' },
     { label: 'Unaged transcript passage #3', needle: 'compass star' },
   ]);
 
@@ -347,7 +347,7 @@ test('screen view stays clean with zero hydration/console errors, private SSR he
   });
   expect(aboutSsrRes.status()).toBe(200);
   const aboutSsrHtml = await aboutSsrRes.text();
-  expect(aboutSsrHtml).toContain(`${baseURL}/sessions/010626#p42`);
+  expect(aboutSsrHtml).toContain(`${baseURL}/sessions/010626?transcript=archived-research#p42`);
   expect(aboutSsrHtml).not.toContain('spoofed.example');
 
   const consoleErrors: string[] = [];
