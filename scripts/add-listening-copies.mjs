@@ -107,7 +107,7 @@ data.generatedAt = new Date().toISOString();
 assert.equal(Object.keys(data.assets).length, 1694);
 assert.equal(nextPlanAssets.length, 1694);
 assert.equal(data.entries.flatMap(e => e.audio).length, 605);
-assert.equal(data.entries.flatMap(e => e.transcript).length, 199950);
+assert.equal(data.entries.flatMap(e => Array.isArray(e.transcripts) ? e.transcripts.flatMap(t => t.passages) : e.transcript).length, 199950);
 assert.equal(data.entries.flatMap(e => e.moments).length, 2855);
 for (const original of originals) assert.deepEqual(data.assets[original.id], byId.get(original.id) && Object.fromEntries(
   ['pathname', 'name', 'contentType', 'bytes', 'sha256'].map(k => [k, byId.get(original.id)[k]])));

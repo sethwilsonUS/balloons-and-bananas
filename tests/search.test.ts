@@ -4,7 +4,46 @@ import { isSearchPageSize, isSearchSort, makeSearch } from '../src/lib/search';
 import type { ArchiveData, Session } from '../src/lib/types';
 
 function mockSession(id: string, changes: Partial<Session>): Session {
-  return { id, slug: id, legacyId: id, sourceName: id + '.txt', title: 'An everyday conversation', overview: 'A short conversation.', origin: 'archived_research', topics: [], dates: [], ages: [], inferredAge: null, recordings: [], preferredRecordingId: null, sources: [], moments: [], limits: [], transcript: [], sourceSha256: '', association: '', ...changes };
+  const origin = changes.origin ?? 'archived_research';
+  const sourceName = changes.sourceName ?? id + '.txt';
+  const sources = changes.sources ?? [];
+  const transcript = changes.transcript ?? [];
+  const sourceSha256 = changes.sourceSha256 ?? '';
+  const transcriptId = origin === 'archived_research' ? 'archived-research' : origin === 'talkbank_ai_draft' ? 'talkbank-ai' : 'v1';
+  return {
+    id,
+    slug: id,
+    legacyId: id,
+    sourceName,
+    title: 'An everyday conversation',
+    overview: 'A short conversation.',
+    origin,
+    topics: [],
+    dates: [],
+    ages: [],
+    inferredAge: null,
+    recordings: [],
+    preferredRecordingId: null,
+    sources,
+    moments: [],
+    limits: [],
+    transcript,
+    sourceSha256,
+    association: '',
+    transcripts: [{
+      id: transcriptId,
+      transcriptOrigin: origin,
+      generation: origin === 'local_ai_draft' ? 'v1' : null,
+      role: origin === 'local_ai_draft' ? 'primary' : 'source',
+      sourceName,
+      sources,
+      passages: transcript,
+      sourceSha256,
+    }],
+    defaultTranscriptId: transcriptId,
+    originalTranscriptId: transcriptId,
+    ...changes,
+  };
 }
 const data: ArchiveData = { version: 1, generatedAt: '', assets: {}, documents: [], sessions: [
   mockSession('research', { sourceName: 'transcripts/020102.cha', title: 'Café and model trains', topics: ['Play'], dates: ['1983-01-02'], ages: ['2;01.02'], overview: 'Building a station together.', transcript: [{ text: 'Before lunch they ask about the blue locomotive and discuss where it should stop. Later they make lunch.' }] }),
@@ -18,7 +57,7 @@ test('finds transcript-only words and returns surrounding source text', () => {
   assert.equal(result.total, 2);
   assert.ok(result.results.every(r => r.matchedIn === 'transcript' && r.excerpt.includes('locomotive')));
   assert.ok(result.results.find(r => r.session.id === 'research')!.excerpt.includes('Before lunch'));
-  assert.ok(!('transcript' in result.results[0].session), 'Search does not send all transcript passages');
+  assert.ok(!('transcript' in result.results[0].session) && !('transcripts' in result.results[0].session) && !('defaultTranscriptId' in result.results[0].session) && !('originalTranscriptId' in result.results[0].session), 'Search does not send all transcript passages');
 });
 test('searches title, guide and transcript with accent and prefix matching', () => {
   const search = makeSearch(data);
@@ -123,7 +162,7 @@ test('list pages use 36 sessions while default detail pages retain 18 with consi
   assert.equal(last.page, 3);
   assert.deepEqual(last.results.map(result => result.session.id), ['session-72']);
   assert.equal(search({ pageSize: 36, page: -5 }).page, 1);
-  assert.ok(list.results.every(result => !('transcript' in result.session) && !('sources' in result.session) && !('sourceSha256' in result.session)), 'Larger pages retain the same public card projection');
+  assert.ok(list.results.every(result => !('transcript' in result.session) && !('transcripts' in result.session) && !('defaultTranscriptId' in result.session) && !('originalTranscriptId' in result.session) && !('sources' in result.session) && !('sourceSha256' in result.session)), 'Larger pages retain the same public card projection');
 });
 
 test('list pagination applies query, origin, theme and linguistic filters before slicing', () => {

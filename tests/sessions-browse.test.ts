@@ -19,26 +19,44 @@ import {
 import type { Session } from '../src/lib/types';
 
 function mockSession(id: string, overrides: Partial<Session> = {}): Session {
+  const origin = overrides.origin ?? 'archived_research';
+  const sourceName = overrides.sourceName ?? `${id}.cha`;
+  const sources = overrides.sources ?? [{ id: 'src-1', name: `${id}.cha`, format: 'cha', label: 'CHAT' }];
+  const transcript = overrides.transcript ?? [{ text: 'Private transcript line that must stay off browse cards.', start: 0, end: 3 }];
+  const sourceSha256 = overrides.sourceSha256 ?? 'abc123';
+  const transcriptId = origin === 'archived_research' ? 'archived-research' : origin === 'talkbank_ai_draft' ? 'talkbank-ai' : 'v1';
   return {
     id,
     slug: id,
     legacyId: id,
-    sourceName: `${id}.cha`,
+    sourceName,
     title: `Session ${id}`,
     overview: 'Synthetic browse overview.',
-    origin: 'archived_research',
+    origin,
     topics: ['Play and imagination'],
     dates: [],
     ages: [],
     inferredAge: null,
     recordings: [],
     preferredRecordingId: null,
-    sources: [{ id: 'src-1', name: `${id}.cha`, format: 'cha', label: 'CHAT' }],
+    sources,
     moments: [{ title: 'Moment 1', description: 'Synthetic moment.', start: 1, end: 5, locator: 'Line 1' }],
     limits: ['Synthetic limit.'],
-    transcript: [{ text: 'Private transcript line that must stay off browse cards.', start: 0, end: 3 }],
-    sourceSha256: 'abc123',
+    transcript,
+    sourceSha256,
     association: 'Synthetic association.',
+    transcripts: [{
+      id: transcriptId,
+      transcriptOrigin: origin,
+      generation: origin === 'local_ai_draft' ? 'v1' : null,
+      role: origin === 'local_ai_draft' ? 'primary' : 'source',
+      sourceName,
+      sources,
+      passages: transcript,
+      sourceSha256,
+    }],
+    defaultTranscriptId: transcriptId,
+    originalTranscriptId: transcriptId,
     ...overrides,
   };
 }
@@ -95,6 +113,9 @@ test('toSessionBrowseItem projects lightweight browse fields and omits transcrip
   }));
   assert.equal(withMp3.audioStatus, 'mp3');
   assert.equal('transcript' in withMp3, false);
+  assert.equal('transcripts' in withMp3, false);
+  assert.equal('defaultTranscriptId' in withMp3, false);
+  assert.equal('originalTranscriptId' in withMp3, false);
   assert.equal('moments' in withMp3, false);
   assert.equal('sources' in withMp3, false);
 

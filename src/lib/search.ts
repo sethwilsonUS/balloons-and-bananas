@@ -14,7 +14,18 @@ export function isSearchPageSize(value: unknown): value is SearchPageSize {
   return value === 18 || value === 36;
 }
 export function sessionCard(session: Session): SessionCard {
-  const { transcript: _t, moments: _m, limits: _l, sourceSha256: _s, association: _a, sources: _f, ...value } = session;
+  const {
+    transcript: _t,
+    transcripts: _ts,
+    defaultTranscriptId: _dt,
+    originalTranscriptId: _ot,
+    moments: _m,
+    limits: _l,
+    sourceSha256: _s,
+    association: _a,
+    sources: _f,
+    ...value
+  } = session;
   return value;
 }
 function excerpt(text: string, terms: string[]) {

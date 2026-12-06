@@ -31,6 +31,13 @@ LINK_RE = re.compile(r"(?<!!)\[([^\]\n]+)\]\((<[^>]+>|[^)\n]+)\)")
 AGE_STEM_RE = re.compile(r"\A([0-9]{2})([0-9]{2})([0-9]{2})[A-Za-z]?\Z")
 CHAT_AGE_YMD_RE = re.compile(r"\A(\d+);(\d{1,2})\.(\d{1,2})\Z")
 SLUG_RE = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+VALID_TRANSCRIPT_ORIGINS = ('archived_research', 'talkbank_ai_draft', 'local_ai_draft')
+VALID_TRANSCRIPT_ROLES = ('source', 'primary', 'comparison', 'evaluation')
+TRANSCRIPT_DEFAULTS_BY_ORIGIN: dict[str, tuple[str, str | None, str]] = {
+    'archived_research': ('archived-research', None, 'source'),
+    'talkbank_ai_draft': ('talkbank-ai', None, 'source'),
+    'local_ai_draft': ('v1', 'v1', 'primary'),
+}
 # Seth's approved resolution for the single filename-stem collision (`011119d`).
 # Every other filename-stem collision fails the import hard.
 APPROVED_SLUG_OVERRIDES: dict[tuple[str, str], str] = {
@@ -173,22 +180,210 @@ def session_slug(source_name: str) -> str:
     return slug
 
 
+def group_source_units_by_session(units: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Group source units by ``session_id`` (preserving order); ungrouped units stay singletons."""
+    groups: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for unit in units:
+        session_id = unit.get('session_id') or None
+        key = f'session:{session_id}' if session_id is not None else f'unit:{unit["unit_id"]}'
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(unit)
+    return [(key, groups[key]) for key in order]
+
+
 def resolve_session_slugs(units: list[dict]) -> dict[str, str]:
-    """Map each unit_id to its unique session slug; fail hard on any collision."""
+    """Map each unit_id to its unique session slug; fail hard on cross-session collisions.
+
+    Multiple transcripts belonging to one session (sharing ``session_id``)
+    derive their shared slug from the session's original transcript regardless
+    of input order and do not collide with one another, while two distinct
+    sessions resolving to the same slug still fail hard.
+    """
     slugs_by_unit: dict[str, str] = {}
     seen_slugs: dict[str, str] = {}
-    for unit in units:
-        unit_id = unit['unit_id']
-        source_name = unit['canonical_source']
+    for _group_key, group_units in group_source_units_by_session(units):
+        original_units = [u for u in group_units if u.get('is_original')]
+        if len(original_units) > 1:
+            session_label = group_units[0].get('session_id') or group_units[0]['unit_id']
+            raise SystemExit(f'Session {session_label} marks multiple transcripts as original')
+        original_unit = original_units[0] if original_units else group_units[0]
+        source_name = original_unit['canonical_source']
         slug = session_slug(source_name)
+        session_label = original_unit.get('session_id') or original_unit['unit_id']
         if slug in seen_slugs:
             raise SystemExit(
                 f'Session slug collision for {slug!r}: '
-                f'{seen_slugs[slug]} conflicts with {source_name} ({unit_id})'
+                f'{seen_slugs[slug]} conflicts with {source_name} ({session_label})'
             )
-        seen_slugs[slug] = f'{source_name} ({unit_id})'
-        slugs_by_unit[unit_id] = slug
+        seen_slugs[slug] = f'{source_name} ({session_label})'
+        for unit in group_units:
+            slugs_by_unit[unit['unit_id']] = slug
     return slugs_by_unit
+
+
+def _generation_sort_key(generation: str | None) -> tuple[int, str]:
+    if not generation:
+        return (0, '')
+    match = re.fullmatch(r'v?(\d+)', generation.strip().lower())
+    return (int(match.group(1)), generation) if match else (0, generation)
+
+
+def assemble_session_entries(unit_records: list[tuple[dict, dict, dict]]) -> list[dict]:
+    """Combine grouped ``(unit, session_base, transcript_record)`` items into session entries."""
+    grouped: dict[str, list[tuple[dict, dict, dict]]] = {}
+    order: list[str] = []
+    for unit, session_base, transcript_record in unit_records:
+        session_id = unit.get('session_id') or None
+        key = f'session:{session_id}' if session_id is not None else f'unit:{unit["unit_id"]}'
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append((unit, session_base, transcript_record))
+
+    entries: list[dict] = []
+    for key in order:
+        items = grouped[key]
+        if len(items) == 1:
+            _unit, session_base, transcript_record = items[0]
+            entry = {
+                **session_base,
+                'transcripts': [transcript_record],
+                'defaultTranscriptId': transcript_record['id'],
+                'originalTranscriptId': transcript_record['id'],
+            }
+            validate_session_transcripts(entry)
+            entries.append(entry)
+            continue
+
+        transcripts = [record for _u, _b, record in items]
+        original_item = next((item for item in items if item[0].get('is_original')), items[0])
+        archived_item = next((item for item in items if item[2]['transcriptOrigin'] == 'archived_research'), None)
+        if archived_item is not None:
+            default_item = archived_item
+        else:
+            eligible = [item for item in items if item[2]['role'] not in ('comparison', 'evaluation')]
+            primaries = [item for item in eligible if item[2]['role'] == 'primary']
+            pool = primaries or eligible
+            if not pool:
+                raise SystemExit(f'Session {key} has no eligible default transcript')
+            default_item = max(pool, key=lambda item: _generation_sort_key(item[2].get('generation')))
+
+        base = dict(default_item[1])
+        if items[0][0].get('session_id'):
+            sid = entry_id(items[0][0]['session_id'])
+            base['id'] = sid
+            base['legacyId'] = sid
+        base['slug'] = original_item[1]['slug']
+        entry = {
+            **base,
+            'transcripts': transcripts,
+            'defaultTranscriptId': default_item[2]['id'],
+            'originalTranscriptId': original_item[2]['id'],
+        }
+        validate_session_transcripts(entry)
+        entries.append(entry)
+    return entries
+
+
+def default_transcript_metadata(origin: str) -> tuple[str, str | None, str]:
+    if origin not in TRANSCRIPT_DEFAULTS_BY_ORIGIN:
+        raise ValueError(f'Unsupported transcript origin: {origin!r}')
+    return TRANSCRIPT_DEFAULTS_BY_ORIGIN[origin]
+
+
+def build_session_transcript(
+    origin: str,
+    *,
+    source_name: str,
+    sources: list[dict],
+    passages: list[dict],
+    source_sha256: str,
+    transcript_id: str | None = None,
+    generation: str | None = None,
+    role: str | None = None,
+) -> dict:
+    default_id, default_generation, default_role = default_transcript_metadata(origin)
+    resolved_id = default_id if transcript_id is None else transcript_id
+    resolved_generation = default_generation if generation is None else generation
+    resolved_role = default_role if role is None else role
+    if not isinstance(resolved_id, str) or not SLUG_RE.match(resolved_id):
+        raise SystemExit(f'Invalid transcript ID {resolved_id!r}')
+    if resolved_role not in VALID_TRANSCRIPT_ROLES:
+        raise ValueError(f'Unsupported transcript role: {resolved_role!r}')
+    if origin == 'local_ai_draft':
+        if not isinstance(resolved_generation, str) or not resolved_generation.strip():
+            raise ValueError(f'local_ai_draft transcript requires a non-empty generation: {resolved_generation!r}')
+        resolved_generation = resolved_generation.strip()
+    elif resolved_generation is not None:
+        raise ValueError(f'{origin} transcript must not set generation: {resolved_generation!r}')
+    return {
+        'id': resolved_id,
+        'transcriptOrigin': origin,
+        'generation': resolved_generation,
+        'role': resolved_role,
+        'sourceName': source_name,
+        'sources': sources,
+        'passages': passages,
+        'sourceSha256': source_sha256,
+    }
+
+
+def entry_default_transcript(entry: dict) -> dict:
+    transcripts = entry.get('transcripts')
+    if not isinstance(transcripts, list) or not transcripts:
+        raise ValueError(f'Session {entry.get("id", "<unknown>")} holds no transcripts')
+    default_id = entry.get('defaultTranscriptId')
+    for transcript in transcripts:
+        if transcript.get('id') == default_id:
+            return transcript
+    raise ValueError(f'Session {entry.get("id", "<unknown>")} defaultTranscriptId {default_id!r} not found')
+
+
+def validate_session_transcripts(entry: dict) -> None:
+    transcripts = entry.get('transcripts')
+    if not isinstance(transcripts, list) or not transcripts:
+        raise SystemExit(f'Session {entry.get("id", "<unknown>")} must hold at least one transcript')
+    by_id: dict[str, dict] = {}
+    for transcript in transcripts:
+        tid = transcript.get('id')
+        if not isinstance(tid, str) or not SLUG_RE.match(tid):
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcript id {tid!r}')
+        if tid in by_id:
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has duplicate transcript id {tid!r}')
+        origin = transcript.get('transcriptOrigin')
+        if origin not in VALID_TRANSCRIPT_ORIGINS:
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcriptOrigin {origin!r}')
+        if transcript.get('role') not in VALID_TRANSCRIPT_ROLES:
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcript role {transcript.get("role")!r}')
+        gen = transcript.get('generation')
+        if origin == 'local_ai_draft':
+            if not isinstance(gen, str) or not gen.strip():
+                raise SystemExit(f'Session {entry.get("id", "<unknown>")} local_ai_draft transcript {tid!r} requires a non-empty generation')
+        elif gen is not None:
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} {origin} transcript {tid!r} must have generation=None')
+        if not isinstance(transcript.get('sourceName'), str) or not transcript.get('sourceName'):
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} transcript {tid!r} lacks sourceName')
+        if not isinstance(transcript.get('sourceSha256'), str):
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} transcript {tid!r} lacks sourceSha256')
+        by_id[tid] = transcript
+    default_id = entry.get('defaultTranscriptId')
+    original_id = entry.get('originalTranscriptId')
+    if default_id not in by_id:
+        raise SystemExit(f'Session {entry.get("id", "<unknown>")} has unknown defaultTranscriptId {default_id!r}')
+    if original_id not in by_id:
+        raise SystemExit(f'Session {entry.get("id", "<unknown>")} has unknown originalTranscriptId {original_id!r}')
+    default_transcript = by_id[default_id]
+    if default_transcript['role'] in ('comparison', 'evaluation'):
+        raise SystemExit(
+            f'Session {entry.get("id", "<unknown>")} defaultTranscriptId {default_id!r} cannot have role {default_transcript["role"]!r}'
+        )
+    if any(t['transcriptOrigin'] == 'archived_research' for t in transcripts) and default_transcript['transcriptOrigin'] != 'archived_research':
+        raise SystemExit(
+            f'Session {entry.get("id", "<unknown>")} must choose an archived_research transcript as defaultTranscriptId'
+        )
 
 
 def safe_basename(value: str) -> str:
@@ -288,8 +483,21 @@ def preserved_entry_content(entry: dict) -> dict:
         INFERRED_GENERAL_AGE_LIMIT,
         UNESTABLISHED_LOCAL_AGE_LIMIT,
     }
+    ignored_keys = {'inferredAge', 'slug', 'legacyId', 'transcripts', 'defaultTranscriptId', 'originalTranscriptId'}
+    normalized = {key: value for key, value in entry.items() if key not in ignored_keys}
+    if 'transcripts' in entry:
+        transcripts = entry['transcripts']
+        if len(transcripts) == 1:
+            transcript = transcripts[0]
+            normalized['sourceName'] = transcript['sourceName']
+            normalized['origin'] = transcript['transcriptOrigin']
+            normalized['sources'] = transcript['sources']
+            normalized['transcript'] = transcript['passages']
+            normalized['sourceSha256'] = transcript['sourceSha256']
+        else:
+            normalized['transcripts'] = transcripts
     return {
-        **{key: value for key, value in entry.items() if key not in {'inferredAge', 'slug', 'legacyId'}},
+        **normalized,
         'audio': [{key: value for key, value in audio.items() if key != 'available'} for audio in entry['audio']],
         'limits': [limit for limit in entry['limits'] if limit not in derived_notes],
     }
@@ -448,7 +656,12 @@ def main() -> None:
     parser.add_argument('--output', type=Path, default=PROJECT / 'private-data')
     parser.add_argument('--hash-workers', type=int, default=4)
     parser.add_argument('--privacy-config', type=Path, default=DEFAULT_PRIVACY_CONFIG)
+    parser.add_argument('--catalog-pathname', default='archive/v2/archive.json')
     args = parser.parse_args()
+    if not args.catalog_pathname.startswith('archive/') or args.catalog_pathname.startswith('archive/v1/files/'):
+        raise SystemExit(f'Invalid --catalog-pathname {args.catalog_pathname!r}: must start with "archive/" and not collide with files')
+    if args.catalog_pathname == 'archive/v1/archive.json':
+        raise SystemExit('Refusing to overwrite legacy archive/v1/archive.json with ADR 0006 catalog')
     load_privacy_config(args.privacy_config.resolve())
     library, workspace, output = args.library.resolve(), args.workspace.resolve(), args.output.resolve()
     inventory_path = args.inventory or workspace / 'work/web-app/archive-file-inventory.json'
@@ -616,7 +829,7 @@ def main() -> None:
 
     with ThreadPoolExecutor(max_workers=max(1, min(args.hash_workers, 8))) as executor:
         hash_futures = executor.map(hash_asset, list(pending.items()))
-        entries = []
+        unit_records = []
         transcript_coverage_checks = []
         source_age_sessions = 0
         source_age_stem_matches = 0
@@ -682,18 +895,25 @@ def main() -> None:
                 sessions_without_age += 1
             limits.extend(build_age_limits(origin, source_dates, inferred_age))
             legacy_id = entry_id(unit['unit_id'])
-            entry = {
-                'id': legacy_id, 'slug': slugs_by_unit[unit['unit_id']], 'legacyId': legacy_id, 'sourceName': unit['canonical_source'],
-                'title': authored['title'], 'overview': authored['overview'], 'origin': origin,
-                'topics': authored['topics'], 'dates': source_dates, 'ages': source_ages, 'inferredAge': inferred_age,
-                'audio': audio, 'preferredAudioId': audio_reference_ids[preferred] if preferred else None,
-                'sources': sources,
-                'moments': [{'title': m['title'], 'description': m['description'], 'start': finite(m.get('start_seconds')), 'end': finite(m.get('end_seconds')), 'locator': locator_text(m['source_locators'])} for m in authored['moments']],
-                'limits': limits, 'transcript': transcript, 'sourceSha256': unit['source_sha256_current'], 'association': unit['association_basis'],
-            }
             if not transcript:
                 raise ValueError(f'Empty transcript: {unit["unit_id"]}')
-            entries.append(entry)
+            transcript_record = build_session_transcript(
+                origin,
+                source_name=unit['canonical_source'],
+                sources=sources,
+                passages=transcript,
+                source_sha256=unit['source_sha256_current'],
+            )
+            session_base = {
+                'id': legacy_id, 'slug': slugs_by_unit[unit['unit_id']], 'legacyId': legacy_id,
+                'title': authored['title'], 'overview': authored['overview'],
+                'topics': authored['topics'], 'dates': source_dates, 'ages': source_ages, 'inferredAge': inferred_age,
+                'audio': audio, 'preferredAudioId': audio_reference_ids[preferred] if preferred else None,
+                'moments': [{'title': m['title'], 'description': m['description'], 'start': finite(m.get('start_seconds')), 'end': finite(m.get('end_seconds')), 'locator': locator_text(m['source_locators'])} for m in authored['moments']],
+                'limits': limits, 'association': unit['association_basis'],
+            }
+            unit_records.append((unit, session_base, transcript_record))
+        entries = assemble_session_entries(unit_records)
         for identifier, sha256, size in hash_futures:
             pending[identifier]['sha256'] = sha256
             pending[identifier]['bytes'] = size
@@ -720,8 +940,10 @@ def main() -> None:
             f'Expected all 78 source-age sessions to match their filename stem '
             f'(got {source_age_stem_matches}/{source_age_sessions})'
         )
+    for entry in entries:
+        validate_session_transcripts(entry)
     audio_ids = {item['id'] for entry in entries for item in entry['audio']}
-    source_ids = {item['id'] for entry in entries for item in entry['sources']}
+    source_ids = {item['id'] for entry in entries for t in entry['transcripts'] for item in t['sources']}
     if len(audio_ids) != 477 or len(source_ids) != 1082:
         raise ValueError('Incomplete source/audio export')
     if sum(len(entry['moments']) for entry in entries) != 2855:
@@ -788,11 +1010,11 @@ def main() -> None:
     catalog_path = output / 'archive.json'
     entries_digest = hashlib.sha256(json.dumps(entries, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     preserved_entries_digest = hashlib.sha256(json.dumps([preserved_entry_content(entry) for entry in entries], ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    if sum(len(entry['transcript']) for entry in entries) != 199950:
+    if sum(len(t['passages']) for entry in entries for t in entry['transcripts']) != 199950:
         raise ValueError('Transcript-segment count changed')
     atomic_json(catalog_path, data)
     catalog_sha, catalog_bytes = hash_file(catalog_path)
-    upload_plan = {'version': 1, 'generatedAt': generated_at, 'catalog': {'localPath': str(catalog_path), 'pathname': 'archive/v1/archive.json', 'contentType': 'application/json', 'bytes': catalog_bytes, 'sha256': catalog_sha}, 'assets': list(pending.values())}
+    upload_plan = {'version': 1, 'generatedAt': generated_at, 'catalog': {'localPath': str(catalog_path), 'pathname': args.catalog_pathname, 'contentType': 'application/json', 'bytes': catalog_bytes, 'sha256': catalog_sha}, 'assets': list(pending.values())}
     atomic_json(output / 'upload-plan.json', upload_plan)
     changed_documents = {item['id']: item for item in prior_removals.get('retainedDocumentAssetsToReplace', [])}
     if previous_data:
@@ -804,16 +1026,16 @@ def main() -> None:
                     changed_documents[identifier] = {'documentId': document['id'], 'id': identifier, **assets[identifier]}
     atomic_json(removed_assets_path, {'generatedAt': generated_at, 'removedDocumentIds': sorted(EXCLUDED_PERSONAL_DOCUMENTS), 'removedAssets': list(removed_assets.values()), 'retainedDocumentAssetsToReplace': list(changed_documents.values()), 'catalogToReplace': {'pathname': upload_plan['catalog']['pathname'], 'sha256': catalog_sha, 'bytes': catalog_bytes}, 'remoteDeletionPerformed': False})
     report = {
-        'generatedAt': generated_at, 'sourceUnits': len(entries), 'audio': len(audio_ids), 'canonicalTranscriptAssets': len(source_ids),
+        'generatedAt': generated_at, 'sourceUnits': len(entries), 'transcriptCount': sum(len(entry['transcripts']) for entry in entries), 'allSessionsHaveDefaultAndOriginalTranscript': all(len(entry['transcripts']) == 1 and entry['defaultTranscriptId'] == entry['originalTranscriptId'] == entry['transcripts'][0]['id'] for entry in entries), 'audio': len(audio_ids), 'canonicalTranscriptAssets': len(source_ids),
         'documents': len(documents), 'rawResearchAssets': 0, 'externalResearchReferences': len(research_references), 'noResearchPdfOrOcrMirrorsAssertionPassed': True, 'sanitizedDocumentAssets': len(DOCS), 'totalAssetCount': len(assets),
-        'originCounts': dict(Counter(entry['origin'] for entry in entries)), 'moments': sum(len(entry['moments']) for entry in entries),
-        'transcriptSegments': sum(len(entry['transcript']) for entry in entries), 'catalogBytes': catalog_bytes, 'assetBytes': sum(asset['bytes'] for asset in assets.values()),
+        'originCounts': dict(Counter(entry_default_transcript(entry)['transcriptOrigin'] for entry in entries)), 'moments': sum(len(entry['moments']) for entry in entries),
+        'transcriptSegments': sum(len(t['passages']) for entry in entries for t in entry['transcripts']), 'catalogBytes': catalog_bytes, 'assetBytes': sum(asset['bytes'] for asset in assets.values()),
         'checksumsComparedWithPriorBaseline': len(expected_hashes), 'canonicalTranscriptChecksumsCompared': len(source_ids), 'allCanonicalTranscriptHashesMatch': True,
         'audioChecksumsComparedWithDownloadBaseline': len(audio_ids), 'allCanonicalAudioHashesMatch': True, 'allCanonicalAudioAndTranscriptHashesMatch': True,
         'audioReferences': len(audio_ids), 'hostedAudioAssets': len(hosted_audio_ids), 'allAudioHostedAssertionPassed': True, 'audioRehashedThisBuild': True,
         'audioBytes': sum(assets[identifier]['bytes'] for identifier in hosted_audio_ids), 'audioFormatCounts': dict(Counter(item['format'] for item in inventory['audio'])),
         'audioReferencesResolveToAssetAllowlist': True, 'originalAudioTranscodedOrModified': False, 'associatedMp3PreferredWhenAvailable': True,
-        'ambiguousAudioAssociationsPreserved': [{'entryId': identifier, 'sourceName': entries_by_id[identifier]['sourceName'], 'preferredAudioId': entries_by_id[identifier]['preferredAudioId'], 'audioIds': [item['id'] for item in entries_by_id[identifier]['audio']]} for identifier in ambiguity_ids],
+        'ambiguousAudioAssociationsPreserved': [{'entryId': identifier, 'sourceName': entry_default_transcript(entries_by_id[identifier])['sourceName'], 'preferredAudioId': entries_by_id[identifier]['preferredAudioId'], 'audioIds': [item['id'] for item in entries_by_id[identifier]['audio']]} for identifier in ambiguity_ids],
         'priorAudioIntegrityRecord': prior_audio_record.name if prior_audio_record.exists() else None,
         'allAssetsFreshlyHashed': True, 'missingAssets': [], 'localAbsolutePathsInReaderContent': 0, 'operationalMetadataInReaderContent': False,
         'allTranscriptUtteranceCountsPreserved': True, 'transcriptCoverageChecks': transcript_coverage_checks,
@@ -838,7 +1060,7 @@ def main() -> None:
         'limitations': ['Original audio is hosted without transcoding; transcript timestamps remain navigation aids rather than independently verified alignments.', 'Audio content, speech recognition and timing were not independently reviewed by listening.', 'Unknown-author archive notes and local AI editorial comments remain visibly distinguished in the existing readable transcript text.', 'Sessions without a CHAT source age carry a separately stored inferred age parsed from their six-digit filename stem (validated against all 78 archived research transcripts with source ages); calendar dates are never inferred.', 'All original audio hashes were freshly verified against the saved download baseline in this build.'],
     }
     atomic_json(output / 'import-report.json', report)
-    print(json.dumps({key: report[key] for key in ['sourceUnits', 'uniqueSessionSlugs', 'allSessionSlugsUnique', 'audioReferences', 'hostedAudioAssets', 'audioBytes', 'canonicalTranscriptAssets', 'documents', 'totalAssetCount', 'moments', 'transcriptSegments', 'catalogBytes', 'sourceAgeSessions', 'sourceAgesMatchedFilenameStem', 'allSourceAgesMatchFilenameStem', 'inferredAgeSessions', 'sessionsWithoutAnyAge', 'sessionsWithAgeTotal', 'checksumsComparedWithPriorBaseline', 'allCanonicalAudioAndTranscriptHashesMatch', 'sourceGuideAndAssociationContentUnchangedExceptHostingAvailability', 'missingAssets']}, indent=2))
+    print(json.dumps({key: report[key] for key in ['sourceUnits', 'transcriptCount', 'allSessionsHaveDefaultAndOriginalTranscript', 'uniqueSessionSlugs', 'allSessionSlugsUnique', 'audioReferences', 'hostedAudioAssets', 'audioBytes', 'canonicalTranscriptAssets', 'documents', 'totalAssetCount', 'moments', 'transcriptSegments', 'catalogBytes', 'sourceAgeSessions', 'sourceAgesMatchedFilenameStem', 'allSourceAgesMatchFilenameStem', 'inferredAgeSessions', 'sessionsWithoutAnyAge', 'sessionsWithAgeTotal', 'checksumsComparedWithPriorBaseline', 'allCanonicalAudioAndTranscriptHashesMatch', 'sourceGuideAndAssociationContentUnchangedExceptHostingAvailability', 'missingAssets']}, indent=2))
 
 
 if __name__ == '__main__':

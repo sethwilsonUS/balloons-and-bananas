@@ -320,12 +320,12 @@ test('/about renders live request-time counts, all required methods sections, #i
 
   // Live counts read from synthetic fixture archive at request time
   const about = page.locator('article.about-page');
-  await expect(about).toContainText('4 sessions');
+  await expect(about).toContainText('5 sessions');
   await expect(about).toContainText('3 original recordings');
   await expect(about).toContainText('1 labelled MP3 listening copy');
   await expect(about).toContainText('2 archived research sessions');
   await expect(about).toContainText('1 TalkBank AI draft');
-  await expect(about).toContainText('1 local AI draft');
+  await expect(about).toContainText('2 local AI drafts');
 
   // All required AC #2 sections are present
   await expect(page.locator('#transcript-origins')).toBeVisible();

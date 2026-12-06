@@ -272,7 +272,7 @@ test('shared semantic <dl> CatalogRecord renders across session pages, browse ca
   // 2. Sessions browse page (/sessions): Details card & List compact catalog records + calm jump-nav counts
   await page.goto('/sessions');
   const browseCards = page.locator('.session-card dl.catalog-record.catalog-record--card');
-  await expect(browseCards).toHaveCount(4);
+  await expect(browseCards).toHaveCount(5);
   await assertCleanDefinitionListSpacing(browseCards.first(), '/sessions Details card 0');
   await assertCleanDefinitionListSpacing(browseCards.nth(2), '/sessions Details card 2 (inferred age)');
   await expect(browseCards.nth(2)).toContainText('Unreviewed machine draft');
@@ -284,7 +284,7 @@ test('shared semantic <dl> CatalogRecord renders across session pages, browse ca
   // Switch to List view: compact <dl> catalog records render for every row
   await page.getByRole('button', { name: 'List', exact: true }).click();
   const browseCompact = page.locator('.session-list-row dl.catalog-record.catalog-record--compact');
-  await expect(browseCompact).toHaveCount(4);
+  await expect(browseCompact).toHaveCount(5);
   await assertCleanDefinitionListSpacing(browseCompact.nth(2), '/sessions List row 2');
   await page.getByRole('button', { name: 'Details', exact: true }).click();
 

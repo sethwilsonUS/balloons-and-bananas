@@ -1,0 +1,17 @@
+{
+  "note": "Invented v1 local AI transcript draft for automated multi-transcript fixture testing.",
+  "segments": [
+    {
+      "id": 0,
+      "start": 0,
+      "end": 4,
+      "text": "Spin the paper pinwheel on the porch railing."
+    },
+    {
+      "id": 1,
+      "start": 4,
+      "end": 9,
+      "text": "A gentle breeze turns the bright pinwheel blades."
+    }
+  ]
+}

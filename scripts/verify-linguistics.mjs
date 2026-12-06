@@ -17,6 +17,16 @@ try {
   const key = process.env.ARCHIVE_SHARE_KEY;
   verify(typeof key === 'string' && key.length >= 32, 'key configured');
   const data = JSON.parse(await readFile('private-data/archive.json', 'utf8'));
+  const defaultTranscript = entry => {
+    if (Array.isArray(entry.transcripts) && entry.transcripts.length > 0) {
+      return entry.transcripts.find(transcript => transcript.id === entry.defaultTranscriptId) || entry.transcripts[0];
+    }
+    return {
+      transcriptOrigin: entry.origin,
+      sourceName: entry.sourceName,
+      passages: entry.transcript || [],
+    };
+  };
   const byId = new Map(data.entries.map(entry => [entry.id, entry]));
   let cookie;
   async function call(body, { authenticated = true, origin = base.origin, raw = false } = {}) {
@@ -88,7 +98,7 @@ try {
     const last = await response.json();
     verify(response.status === 200 && last.page === first.pages, 'oversized page clamps to last');
     verify(last.results.length === first.total - (first.pages - 1) * pageSize, 'complete final page');
-    verify([...first.results, ...second.results, ...last.results].every(row => !('transcript' in row.session) && byId.get(row.session.id)?.origin === row.session.origin), 'pagination preserves source labels and private projection');
+    verify([...first.results, ...second.results, ...last.results].every(row => !('transcript' in row.session) && !('transcripts' in row.session) && !('defaultTranscriptId' in row.session) && !('originalTranscriptId' in row.session) && defaultTranscript(byId.get(row.session.id))?.transcriptOrigin === row.session.origin), 'pagination preserves source labels and private projection');
   }
   verify(firstPages[18].every((id, index) => firstPages[36][index] === id), 'switching density preserves ordering');
   response = await call({ pageSize: 18, page: 2, sort: 'age-asc' });
@@ -116,20 +126,21 @@ try {
     for (const row of result.results) {
       const original = byId.get(row.session.id);
       verify(Boolean(original), 'known source');
-      verify(!('transcript' in row.session), 'no full transcript in search card');
+      const originalTranscript = defaultTranscript(original);
+      verify(!('transcript' in row.session) && !('transcripts' in row.session) && !('defaultTranscriptId' in row.session) && !('originalTranscriptId' in row.session), 'no full transcript in search card');
       const evidence = row.linguisticEvidence;
       verify(evidence?.marker === marker && evidence.count > 0, 'matching evidence');
       verify(evidence.examples.length > 0 && evidence.examples.length <= 3, 'bounded examples');
       for (const example of evidence.examples) {
-        const passage = original.transcript[example.passageIndex];
+        const passage = originalTranscript.passages[example.passageIndex];
         verify(Boolean(passage), 'valid source locator');
         verify(example.speaker === passage.speaker, 'speaker not inferred');
         verify(typeof example.text === 'string' && example.text.length <= 600, 'bounded excerpt');
         // Truncated excerpts retain the source's text, with an ellipsis at the cut.
         verify(passage.text.includes(example.text.replace(/^…|…$/g, '')), 'excerpt belongs to source');
         verify(!/LOCAL AI-GENERATED EDITORIAL|\[Source |\n\s*Note:/.test(example.text), 'notes are not examples');
-        if (speaker === 'child') verify(original.origin === 'archived_research' && /\(CHI(?:[,)]|\s)/.test(passage.speaker || ''), 'explicit archived child only');
-        if (['repetition', 'retracing', 'pause'].includes(marker)) verify(original.origin !== 'local_ai_draft', 'CHAT notation requires CHAT source');
+        if (speaker === 'child') verify(originalTranscript.transcriptOrigin === 'archived_research' && /\(CHI(?:[,)]|\s)/.test(passage.speaker || ''), 'explicit archived child only');
+        if (['repetition', 'retracing', 'pause'].includes(marker)) verify(originalTranscript.transcriptOrigin !== 'local_ai_draft', 'CHAT notation requires CHAT source');
       }
       sample ??= row;
     }
@@ -141,10 +152,11 @@ try {
 
   stage = 'combined filters and query excerpt';
   const source = byId.get(sample.session.id);
-  response = await call({ marker: sample.linguisticEvidence.marker, speaker: 'child', origin: source.origin, topic: source.topics[0] || '', query: source.sourceName, page: 1 });
+  const sourceTranscript = defaultTranscript(source);
+  response = await call({ marker: sample.linguisticEvidence.marker, speaker: 'child', origin: sourceTranscript.transcriptOrigin, topic: source.topics[0] || '', query: sourceTranscript.sourceName, page: 1 });
   const combined = await response.json();
   verify(response.status === 200 && combined.results.some(row => row.session.id === source.id), 'query marker source theme intersection');
-  verify(combined.results.every(row => row.session.origin === source.origin && (!source.topics[0] || row.session.topics.includes(source.topics[0]))), 'all filter conditions respected');
+  verify(combined.results.every(row => row.session.origin === sourceTranscript.transcriptOrigin && (!source.topics[0] || row.session.topics.includes(source.topics[0]))), 'all filter conditions respected');
 
   stage = 'AI child exclusion';
   for (const origin of ['local_ai_draft', 'talkbank_ai_draft']) {

@@ -18,9 +18,20 @@ test('invented fixture archive is valid v1 stored archive covering all required 
 
   assert.equal(data.version, 1);
   assert.ok(typeof data.generatedAt === 'string' && data.generatedAt.length > 0);
-  assert.ok(Array.isArray(data.sessions) && data.sessions.length >= 4);
+  assert.ok(Array.isArray(data.sessions) && data.sessions.length >= 5);
   assert.equal(new Set(data.sessions.map(session => session.slug)).size, data.sessions.length, 'Every fixture session must have a unique slug');
   assert.ok(data.sessions.every(session => session.legacyId === session.id), 'Every fixture session preserves its legacyId');
+  assert.ok(data.sessions.every(session => session.transcripts.length >= 1), 'Every fixture session holds at least one transcript');
+  assert.ok(
+    data.sessions.every(session =>
+      session.transcripts.some(t => t.id === session.defaultTranscriptId)
+      && session.transcripts.some(t => t.id === session.originalTranscriptId)),
+    'Every fixture session resolves defaultTranscriptId and originalTranscriptId',
+  );
+  const multi = data.sessions.find(session => session.id === 'fixture-020912-pinwheel');
+  assert.ok(multi && multi.transcripts.length === 2, 'Expected invented two-transcript session in fixture');
+  assert.equal(multi.originalTranscriptId, 'v1');
+  assert.equal(multi.defaultTranscriptId, 'v2-primary');
   assert.ok(Array.isArray(data.documents) && data.documents.length >= 2);
   assert.ok(data.assets && typeof data.assets === 'object');
 
@@ -86,7 +97,9 @@ test('invented fixture archive is valid v1 stored archive covering all required 
   const referencedIds = new Set<string>();
   for (const session of data.sessions) {
     for (const recording of session.recordings) if (recording.available) referencedIds.add(recording.id);
-    for (const source of session.sources) referencedIds.add(source.id);
+    for (const transcript of session.transcripts) {
+      for (const source of transcript.sources) referencedIds.add(source.id);
+    }
   }
   for (const doc of data.documents) {
     for (const asset of doc.assets) referencedIds.add(asset.id);
@@ -113,4 +126,11 @@ test('invented fixture archive is valid v1 stored archive covering all required 
   assert.equal(locomotiveHits.results[0].session.id, 'fixture-010815-locomotive');
   assert.equal(search({ query: 'submarine' }).total, 1);
   assert.equal(search({ query: 'observatory' }).total, 1);
+  const pinwheelHits = search({ query: 'pinwheel' });
+  assert.equal(pinwheelHits.total, 1);
+  assert.equal(pinwheelHits.results[0].session.id, 'fixture-020912-pinwheel');
+  const silverRibbonHits = search({ query: 'silver ribbon' });
+  assert.equal(silverRibbonHits.total, 1);
+  assert.equal(silverRibbonHits.results[0].matchedIn, 'transcript');
+  assert.equal(silverRibbonHits.results[0].matchedPassage, 3);
 });

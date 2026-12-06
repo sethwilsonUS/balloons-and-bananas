@@ -51,6 +51,7 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
     'Blue locomotive and wooden bridge',
     'Yellow submarine in the courtyard',
     'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
     'Cardboard observatory without audio',
   ]);
 
@@ -82,6 +83,7 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
   // Switch to Age, oldest first: reverses aged sessions while keeping no-age session last.
   await sortSelect.selectOption('age-desc');
   await expect(cardHeadings).toHaveText([
+    'Paper pinwheel on the balcony',
     'Paper lighthouse and harbor bells',
     'Yellow submarine in the courtyard',
     'Blue locomotive and wooden bridge',
@@ -112,6 +114,7 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
     'Blue locomotive and wooden bridge',
     'Yellow submarine in the courtyard',
     'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
     'Cardboard observatory without audio',
   ]);
 
@@ -176,11 +179,12 @@ test('/api/search rejects legacy and invalid sort values with 400', async ({ req
   expect(ok.status()).toBe(200);
   const body = await ok.json() as { results: Array<{ session: { id: string; ages: string[]; inferredAge: string | null } }> };
   expect(body.results.map(item => item.session.id)).toEqual([
+    'fixture-020912-pinwheel',
     'fixture-020604-lighthouse',
     'fixture-020110-submarine',
     'fixture-010815-locomotive',
     'fixture-011103-observatory',
   ]);
   expect(body.results[0].session.ages).toEqual([]);
-  expect(body.results[0].session.inferredAge).toBe('2;06.04');
+  expect(body.results[0].session.inferredAge).toBe('2;09.12');
 });
