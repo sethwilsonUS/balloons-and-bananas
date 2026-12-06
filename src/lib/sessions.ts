@@ -161,6 +161,18 @@ export function formatTranscriptRoleLabel(role: TranscriptRole): string {
   }
 }
 
+/** Format a concise badge label for transcript origin, flagging AI drafts as unreviewed. */
+export function formatTranscriptOriginBadge(origin: TranscriptOrigin): string {
+  switch (origin) {
+    case 'archived_research':
+      return 'Archived research';
+    case 'talkbank_ai_draft':
+      return 'TalkBank AI draft (unreviewed)';
+    case 'local_ai_draft':
+      return 'Collection AI draft (unreviewed)';
+  }
+}
+
 /** Format a concise human-readable descriptor naming origin, generation (if any), and role. */
 export function formatTranscriptDescriptor(
   transcript: Pick<SessionTranscript, 'transcriptOrigin' | 'generation' | 'role'>,
@@ -170,6 +182,23 @@ export function formatTranscriptDescriptor(
   return transcript.generation
     ? `${origin}, generation ${transcript.generation}, ${role}`
     : `${origin}, ${role}`;
+}
+
+/** Format a concise transcript attribution label naming generation (if any), role, and ID. */
+export function formatTranscriptAttribution(options: {
+  transcriptId: string;
+  generation?: string | null;
+  role?: TranscriptRole;
+}): string {
+  const parts: string[] = [];
+  if (options.generation?.trim()) {
+    parts.push(`generation ${options.generation.trim()}`);
+  }
+  if (options.role) {
+    parts.push(formatTranscriptRoleLabel(options.role));
+  }
+  parts.push(options.transcriptId);
+  return parts.join(' · ');
 }
 
 /** Build a clean `/sessions/<slug>` URL preserving validated `transcript`, `from`, and `#hash`. */

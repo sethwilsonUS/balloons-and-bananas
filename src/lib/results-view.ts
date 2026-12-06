@@ -1,10 +1,11 @@
-import type { ConcordanceResponse, SearchPageSize, SearchResponse, SearchResult, SearchSort, TranscriptOrigin } from './types';
+import type { ConcordanceResponse, SearchPageSize, SearchResponse, SearchResult, SearchSort, TranscriptOrigin, TranscriptRole } from './types';
 
 export type SessionView = 'details' | 'list';
 export type SearchView = SessionView | 'concordance';
 export type SearchBusyKind = null | 'search' | 'view';
 export const SEARCH_SORTS: readonly SearchSort[] = ['age-asc', 'age-desc', 'relevance'];
 export const TRANSCRIPT_ORIGINS: readonly TranscriptOrigin[] = ['archived_research', 'talkbank_ai_draft', 'local_ai_draft'];
+export const TRANSCRIPT_ROLES: readonly TranscriptRole[] = ['source', 'primary', 'comparison', 'evaluation'];
 
 export function isSearchSort(value: unknown): value is SearchSort {
   return value === 'age-asc' || value === 'age-desc' || value === 'relevance';
@@ -20,6 +21,10 @@ export function isSearchView(value: unknown): value is SearchView {
 
 export function isTranscriptOrigin(value: unknown): value is TranscriptOrigin {
   return value === 'archived_research' || value === 'talkbank_ai_draft' || value === 'local_ai_draft';
+}
+
+export function isTranscriptRole(value: unknown): value is TranscriptRole {
+  return value === 'source' || value === 'primary' || value === 'comparison' || value === 'evaluation';
 }
 
 const foldWords = (text: string) =>
@@ -77,29 +82,36 @@ export function adaptSearchForView(current: SearchResponse, view: SessionView): 
   };
 }
 
-export function formatSearchStatus(search: SearchResponse | null, busyKind: SearchBusyKind): string {
+export function formatSearchStatus(
+  search: SearchResponse | null,
+  busyKind: SearchBusyKind,
+  widened = false,
+): string {
   if (busyKind === 'search') return 'Searching…';
   if (busyKind === 'view') return 'Updating view…';
   if (!search) return '';
-  if (!search.total) return '0 results';
+  const scopeSuffix = widened ? ' (all transcripts)' : '';
+  if (!search.total) return `0 results${scopeSuffix}`;
   const first = (search.page - 1) * search.pageSize + 1;
   const last = Math.min(search.page * search.pageSize, search.total);
-  return `${first}–${last} of ${search.total.toLocaleString()} ${search.total === 1 ? 'session' : 'sessions'}${search.pages > 1 ? ` · page ${search.page} of ${search.pages}` : ''}`;
+  return `${first}–${last} of ${search.total.toLocaleString()} ${search.total === 1 ? 'session' : 'sessions'}${search.pages > 1 ? ` · page ${search.page} of ${search.pages}` : ''}${scopeSuffix}`;
 }
 
 export function formatConcordanceStatus(
   concordance: ConcordanceResponse | null,
   busyKind: SearchBusyKind,
   hasQuery: boolean,
+  widened = false,
 ): string {
   if (!hasQuery) return 'Enter a search query to view a concordance.';
   if (busyKind === 'search') return 'Searching…';
   if (busyKind === 'view') return 'Updating view…';
   if (!concordance) return '';
-  if (!concordance.total) return '0 matching passages';
+  const scopeSuffix = widened ? ' (all transcripts)' : '';
+  if (!concordance.total) return `0 matching passages${scopeSuffix}`;
   const first = (concordance.page - 1) * concordance.pageSize + 1;
   const last = Math.min(concordance.page * concordance.pageSize, concordance.total);
-  return `${first}–${last} of ${concordance.total.toLocaleString()} matching ${concordance.total === 1 ? 'passage' : 'passages'}${concordance.pages > 1 ? ` · page ${concordance.page} of ${concordance.pages}` : ''}`;
+  return `${first}–${last} of ${concordance.total.toLocaleString()} matching ${concordance.total === 1 ? 'passage' : 'passages'}${concordance.pages > 1 ? ` · page ${concordance.page} of ${concordance.pages}` : ''}${scopeSuffix}`;
 }
 
 /**

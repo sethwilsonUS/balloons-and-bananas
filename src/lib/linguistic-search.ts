@@ -1,4 +1,5 @@
 import { linguisticMarkers, type LinguisticMarkerId, type LinguisticSpeaker } from './linguistic-markers';
+import { getDefaultTranscript, getOrderedSessionTranscripts } from './sessions';
 import type { LinguisticEvidence, Passage, Session, TranscriptOrigin } from './types';
 
 const WH_WORDS = new Set(['what', 'who', 'whom', 'whose', 'which', 'when', 'where', 'why', 'how']);
@@ -150,34 +151,86 @@ export function passageMatchesMarker(
 
 type SessionEvidence = Map<string, LinguisticEvidence>;
 type MarkerIndex = Map<LinguisticMarkerId, Record<LinguisticSpeaker, SessionEvidence>>;
+type WidenedSessionEvidence = Map<string, Map<string, LinguisticEvidence>>;
+type WidenedMarkerIndex = Map<LinguisticMarkerId, Record<LinguisticSpeaker, WidenedSessionEvidence>>;
+
+function collectTranscriptMarkers(
+  passages: readonly Passage[],
+  origin: TranscriptOrigin,
+  onMatch: (marker: LinguisticMarkerId, scope: LinguisticSpeaker, passage: Passage, passageIndex: number, speech: string) => void,
+) {
+  passages.forEach((passage, passageIndex) => {
+    const speech = passageSpeechText(passage, origin);
+    if (!speech) return;
+    const chatEligible = origin !== 'local_ai_draft' && Boolean(passage.speaker?.trim());
+    const scopes: LinguisticSpeaker[] = passageMatchesSpeakerScope(passage, origin, 'child') ? ['child', 'any'] : ['any'];
+    for (const { marker, at } of matchedMarkers(speech, chatEligible)) {
+      const excerpt = evidenceExcerpt(speech, at);
+      for (const scope of scopes) {
+        onMatch(marker, scope, passage, passageIndex, excerpt);
+      }
+    }
+  });
+}
+
+function appendEvidenceExample(
+  target: Map<string, LinguisticEvidence>,
+  key: string,
+  marker: LinguisticMarkerId,
+  passage: Passage,
+  passageIndex: number,
+  excerpt: string,
+) {
+  let evidence = target.get(key);
+  if (!evidence) {
+    evidence = { marker, count: 0, examples: [] };
+    target.set(key, evidence);
+  }
+  evidence.count++;
+  if (evidence.examples.length < 3) {
+    evidence.examples.push({
+      passageIndex,
+      text: excerpt,
+      ...(passage.speaker ? { speaker: passage.speaker } : {}),
+      ...(passage.start !== undefined ? { start: passage.start } : {}),
+    });
+  }
+}
 
 function buildIndex(sessions: Session[]): MarkerIndex {
   const index: MarkerIndex = new Map(linguisticMarkers.map(marker => [marker.id, { child: new Map(), any: new Map() }]));
   for (const session of sessions) {
-    session.transcript.forEach((passage, passageIndex) => {
-      const speech = passageSpeechText(passage, session.origin);
-      if (!speech) return;
-      const chatEligible = session.origin !== 'local_ai_draft' && Boolean(passage.speaker?.trim());
-      const scopes: LinguisticSpeaker[] = passageMatchesSpeakerScope(passage, session.origin, 'child') ? ['child', 'any'] : ['any'];
-      for (const { marker, at } of matchedMarkers(speech, chatEligible)) {
-        for (const scope of scopes) {
-          const sessionEvidence = index.get(marker)![scope];
-          let evidence = sessionEvidence.get(session.id);
-          if (!evidence) {
-            evidence = { marker, count: 0, examples: [] };
-            sessionEvidence.set(session.id, evidence);
-          }
-          evidence.count++;
-          if (evidence.examples.length < 3) {
-            evidence.examples.push({
-              passageIndex, text: evidenceExcerpt(speech, at),
-              ...(passage.speaker ? { speaker: passage.speaker } : {}),
-              ...(passage.start !== undefined ? { start: passage.start } : {}),
-            });
-          }
-        }
-      }
+    const defaultTx = getDefaultTranscript(session);
+    const passages = defaultTx?.passages ?? session.transcript;
+    const origin = defaultTx?.transcriptOrigin ?? session.origin;
+    collectTranscriptMarkers(passages, origin, (marker, scope, passage, passageIndex, excerpt) => {
+      appendEvidenceExample(index.get(marker)![scope], session.id, marker, passage, passageIndex, excerpt);
     });
+  }
+  return index;
+}
+
+function buildWidenedIndex(sessions: Session[]): WidenedMarkerIndex {
+  const index: WidenedMarkerIndex = new Map(linguisticMarkers.map(marker => [marker.id, { child: new Map(), any: new Map() }]));
+  for (const session of sessions) {
+    const transcripts = session.transcripts?.length
+      ? getOrderedSessionTranscripts(session)
+      : [{
+          id: session.defaultTranscriptId,
+          transcriptOrigin: session.origin,
+          passages: session.transcript,
+        }];
+    for (const transcript of transcripts) {
+      collectTranscriptMarkers(transcript.passages, transcript.transcriptOrigin, (marker, scope, passage, passageIndex, excerpt) => {
+        const sessionMap = index.get(marker)![scope];
+        let byTranscript = sessionMap.get(session.id);
+        if (!byTranscript) {
+          byTranscript = new Map();
+          sessionMap.set(session.id, byTranscript);
+        }
+        appendEvidenceExample(byTranscript, transcript.id, marker, passage, passageIndex, excerpt);
+      });
+    }
   }
   return index;
 }
@@ -188,6 +241,15 @@ export function makeLinguisticSearch(sessions: Session[]) {
   let index: MarkerIndex | undefined;
   return (marker: LinguisticMarkerId, speaker: LinguisticSpeaker = 'child'): ReadonlyMap<string, LinguisticEvidence> => {
     index ??= buildIndex(sessions);
+    return index.get(marker)![speaker];
+  };
+}
+
+/** Lazy per-transcript linguistic marker index covering every transcript of every session. */
+export function makeWidenedLinguisticSearch(sessions: Session[]) {
+  let index: WidenedMarkerIndex | undefined;
+  return (marker: LinguisticMarkerId, speaker: LinguisticSpeaker = 'child'): ReadonlyMap<string, ReadonlyMap<string, LinguisticEvidence>> => {
+    index ??= buildWidenedIndex(sessions);
     return index.get(marker)![speaker];
   };
 }

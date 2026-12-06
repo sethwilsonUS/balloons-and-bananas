@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parseStoredArchiveData } from '../src/lib/archive-format';
 import { isSearchPageSize, isSearchSort, makeSearch } from '../src/lib/search';
 import type { ArchiveData, Session } from '../src/lib/types';
 
@@ -386,4 +389,111 @@ test('transcript hits report the 1-based matchedPassage for deep linking while g
   const browseHit = search({});
   assert.equal(browseHit.results[0].matchedIn, 'browse');
   assert.equal(browseHit.results[0].matchedPassage, undefined);
+});
+
+test('default search covers only defaultTranscript + guides while widened search adds non-default transcripts grouped by session', async () => {
+  const rawFixture = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const fixtureData = parseStoredArchiveData(rawFixture);
+  const fixtureSearch = makeSearch(fixtureData);
+
+  // Word present ONLY in 020912-pinwheel's non-default v1 transcript ("blades") is hidden by default.
+  assert.equal(fixtureSearch({ query: 'blades' }).total, 0);
+  assert.equal(fixtureSearch({ query: 'blades', widened: false }).total, 0);
+
+  // Turning widened search on finds 020912-pinwheel with exact v1 attribution & passage #2.
+  const widenedBlades = fixtureSearch({ query: 'blades', widened: true });
+  assert.equal(widenedBlades.total, 1);
+  assert.equal(widenedBlades.results[0].session.slug, '020912-pinwheel');
+  assert.equal(widenedBlades.results[0].matchedIn, 'transcript');
+  assert.equal(widenedBlades.results[0].matchedTranscriptId, 'v1');
+  assert.equal(widenedBlades.results[0].matchedTranscriptOrigin, 'local_ai_draft');
+  assert.equal(widenedBlades.results[0].matchedTranscriptGeneration, 'v1');
+  assert.equal(widenedBlades.results[0].matchedTranscriptRole, 'primary');
+  assert.equal(widenedBlades.results[0].matchedPassage, 2);
+  assert.equal(widenedBlades.results[0].transcriptHits?.length, 1);
+  assert.equal(widenedBlades.results[0].transcriptHits?.[0].transcriptId, 'v1');
+  assert.equal('transcripts' in widenedBlades.results[0].session, false);
+
+  // Shared transcript phrase ("porch railing") groups both v2-primary and v1 hits under ONE session result.
+  const defaultPorch = fixtureSearch({ query: 'porch railing' });
+  assert.equal(defaultPorch.total, 1);
+  assert.equal(defaultPorch.results[0].matchedTranscriptId, 'v2-primary');
+  assert.equal(defaultPorch.results[0].transcriptHits, undefined);
+
+  const widenedPorch = fixtureSearch({ query: 'porch railing', widened: true });
+  assert.equal(widenedPorch.total, 1);
+  assert.equal(widenedPorch.results[0].session.slug, '020912-pinwheel');
+  assert.deepEqual(
+    widenedPorch.results[0].transcriptHits?.map(hit => `${hit.transcriptId}#p${hit.matchedPassage}`),
+    ['v2-primary#p1', 'v1#p1'],
+  );
+
+  // Non-default transcript sourceName ("020912-v1.json") is found and attributed to v1 only when widened.
+  assert.equal(fixtureSearch({ query: '020912-v1.json' }).total, 0);
+  const widenedSourceName = fixtureSearch({ query: '020912-v1.json', widened: true });
+  assert.equal(widenedSourceName.total, 1);
+  assert.equal(widenedSourceName.results[0].matchedIn, 'transcript');
+  assert.equal(widenedSourceName.results[0].matchedTranscriptId, 'v1');
+
+  // Guide + multi-transcript word ("breeze") surfaces guide excerpt AND both transcript hits grouped under the session.
+  const widenedBreeze = fixtureSearch({ query: 'breeze', widened: true });
+  assert.equal(widenedBreeze.total, 1);
+  assert.equal(widenedBreeze.results[0].matchedIn, 'guide');
+  assert.deepEqual(
+    widenedBreeze.results[0].transcriptHits?.map(hit => `${hit.transcriptId}#p${hit.matchedPassage}`),
+    ['v2-primary#p2', 'v1#p2'],
+  );
+
+  // Origin + linguistic marker filters apply per transcript in widened mode without merging AI labels into CHI.
+  const mixedData: ArchiveData = {
+    ...data,
+    sessions: [
+      mockSession('eval-session', {
+        slug: '010900',
+        origin: 'archived_research',
+        ages: ['1;09.00'],
+        title: 'Mixed research and evaluation session',
+        overview: 'Archived research paired with a locked-test evaluation transcript.',
+        defaultTranscriptId: 'archived-research',
+        originalTranscriptId: 'archived-research',
+        transcript: [{ speaker: 'Child (CHI, target child)', text: 'hello station .' }],
+        transcripts: [
+          {
+            id: 'archived-research',
+            transcriptOrigin: 'archived_research',
+            generation: null,
+            role: 'source',
+            sourceName: '010900.cha',
+            sources: [],
+            passages: [{ speaker: 'Child (CHI, target child)', text: 'hello station .' }],
+            sourceSha256: 'a'.repeat(64),
+          },
+          {
+            id: 'v2-evaluation',
+            transcriptOrigin: 'local_ai_draft',
+            generation: 'v2',
+            role: 'evaluation',
+            sourceName: '010900-eval.txt',
+            sources: [],
+            passages: [{ text: 'where is the silver compass ?' }],
+            sourceSha256: 'b'.repeat(64),
+          },
+        ],
+      }),
+    ],
+  };
+  const mixedSearch = makeSearch(mixedData);
+  assert.equal(mixedSearch({ query: 'silver compass', widened: false }).total, 0);
+  const evalHit = mixedSearch({ query: 'silver compass', widened: true, origin: 'local_ai_draft' });
+  assert.equal(evalHit.total, 1);
+  assert.equal(evalHit.results[0].matchedTranscriptId, 'v2-evaluation');
+  assert.equal(evalHit.results[0].matchedTranscriptOrigin, 'local_ai_draft');
+  assert.equal(evalHit.results[0].matchedTranscriptRole, 'evaluation');
+
+  // Child-only linguistic marker never matches the local AI evaluation transcript, even when widened.
+  assert.equal(mixedSearch({ marker: 'wh-question', speaker: 'child', widened: true }).total, 0);
+  const anyMarker = mixedSearch({ marker: 'wh-question', speaker: 'any', widened: true });
+  assert.equal(anyMarker.total, 1);
+  assert.equal(anyMarker.results[0].transcriptHits?.[0].transcriptId, 'v2-evaluation');
+  assert.equal(anyMarker.results[0].transcriptHits?.[0].linguisticEvidence?.count, 1);
 });

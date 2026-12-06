@@ -2,6 +2,7 @@ import { compareParsedAges, compareSessionsByAge, effectiveSessionAge, isValidAg
 import { isLinguisticMarkerId, isLinguisticSpeaker } from './linguistic-markers';
 import { passageMatchesMarker, passageMatchesSpeakerScope, passageSpeechText } from './linguistic-search';
 import { isTranscriptOrigin } from './results-view';
+import { getDefaultTranscript, getOrderedSessionTranscripts } from './sessions';
 import type {
   ArchiveData,
   ConcordancePageSize,
@@ -10,6 +11,7 @@ import type {
   ConcordanceRow,
   Passage,
   Session,
+  SessionTranscript,
 } from './types';
 
 export const CONCORDANCE_PAGE_SIZE: ConcordancePageSize = 50;
@@ -86,6 +88,10 @@ export function parseConcordanceBody(
     if (typeof input.speaker !== 'string') return { ok: false, error: 'Invalid speaker scope.' };
     if (!isLinguisticSpeaker(input.speaker)) return { ok: false, error: 'Invalid speaker scope.' };
     request.speaker = input.speaker;
+  }
+  if (input.widened !== undefined) {
+    if (typeof input.widened !== 'boolean') return { ok: false, error: 'Invalid widened search flag.' };
+    request.widened = input.widened;
   }
 
   return { ok: true, request };
@@ -375,10 +381,27 @@ export function compareConcordanceSessions(
 
 interface PendingConcordanceMatch {
   session: Session;
+  transcript: SessionTranscript;
   passage: Passage;
   passageNumber: number;
   speech: string;
   offsets: MatchOffsets;
+}
+
+function resolveDefaultTranscriptForConcordance(session: Session): SessionTranscript {
+  if (session.transcripts?.length) {
+    return getDefaultTranscript(session);
+  }
+  return {
+    id: session.defaultTranscriptId,
+    transcriptOrigin: session.origin,
+    generation: session.origin === 'local_ai_draft' ? 'v1' : null,
+    role: session.origin === 'local_ai_draft' ? 'primary' : 'source',
+    sourceName: session.sourceName,
+    sources: session.sources,
+    passages: session.transcript,
+    sourceSha256: session.sourceSha256,
+  };
 }
 
 export function makeConcordance(data: ArchiveData) {
@@ -393,6 +416,7 @@ export function makeConcordance(data: ArchiveData) {
 
     const origin = request.origin || '';
     const topic = request.topic || '';
+    const widened = Boolean(request.widened);
     const ageMin = isValidAgeMonths(request.ageMin) ? request.ageMin : undefined;
     const ageMax = isValidAgeMonths(request.ageMax) ? request.ageMax : undefined;
     if (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax) {
@@ -416,50 +440,58 @@ export function makeConcordance(data: ArchiveData) {
     let sessionCount = 0;
 
     for (const session of orderedSessions) {
-      if (origin && session.origin !== origin) continue;
       if (topic && !session.topics.includes(topic)) continue;
       if (ageMin !== undefined || ageMax !== undefined) {
         if (!sessionMatchesAgeRange(session, ageMin, ageMax)) continue;
       }
-      if (speaker === 'child' && session.origin !== 'archived_research') continue;
+
+      const transcripts = widened && session.transcripts?.length
+        ? getOrderedSessionTranscripts(session)
+        : [resolveDefaultTranscriptForConcordance(session)];
 
       let sessionMatched = false;
 
-      for (let index = 0; index < session.transcript.length; index += 1) {
-        const passage = session.transcript[index];
-        if (!passageMatchesSpeakerScope(passage, session.origin, speaker)) continue;
+      for (const transcript of transcripts) {
+        if (origin && transcript.transcriptOrigin !== origin) continue;
+        if (speaker === 'child' && transcript.transcriptOrigin !== 'archived_research') continue;
 
-        const speech = passageSpeechText(passage, session.origin);
-        if (!speech) continue;
+        for (let index = 0; index < transcript.passages.length; index += 1) {
+          const passage = transcript.passages[index];
+          if (!passageMatchesSpeakerScope(passage, transcript.transcriptOrigin, speaker)) continue;
 
-        if (marker && !passageMatchesMarker(passage, session.origin, marker, speaker)) continue;
+          const speech = passageSpeechText(passage, transcript.transcriptOrigin);
+          if (!speech) continue;
 
-        const offsets = findConcordanceMatchOffsets(speech, compiled);
-        if (!offsets) continue;
+          if (marker && !passageMatchesMarker(passage, transcript.transcriptOrigin, marker, speaker)) continue;
 
-        sessionMatched = true;
-        const matchIndex = total;
-        total += 1;
+          const offsets = findConcordanceMatchOffsets(speech, compiled);
+          if (!offsets) continue;
 
-        const inRequestedWindow = matchIndex >= windowStart && matchIndex < windowEnd;
-        const trackLastPage = requestedPage > 1;
-        if (trackLastPage && matchIndex % pageSize === 0) {
-          lastPageMatches = [];
-        }
+          sessionMatched = true;
+          const matchIndex = total;
+          total += 1;
 
-        if (inRequestedWindow || trackLastPage) {
-          const pending: PendingConcordanceMatch = {
-            session,
-            passage,
-            passageNumber: index + 1,
-            speech,
-            offsets,
-          };
-          if (inRequestedWindow) {
-            requestedPageMatches.push(pending);
+          const inRequestedWindow = matchIndex >= windowStart && matchIndex < windowEnd;
+          const trackLastPage = requestedPage > 1;
+          if (trackLastPage && matchIndex % pageSize === 0) {
+            lastPageMatches = [];
           }
-          if (trackLastPage) {
-            lastPageMatches.push(pending);
+
+          if (inRequestedWindow || trackLastPage) {
+            const pending: PendingConcordanceMatch = {
+              session,
+              transcript,
+              passage,
+              passageNumber: index + 1,
+              speech,
+              offsets,
+            };
+            if (inRequestedWindow) {
+              requestedPageMatches.push(pending);
+            }
+            if (trackLastPage) {
+              lastPageMatches.push(pending);
+            }
           }
         }
       }
@@ -471,15 +503,17 @@ export function makeConcordance(data: ArchiveData) {
     const page = Math.min(pages, requestedPage);
     const selected = requestedPage <= pages ? requestedPageMatches : lastPageMatches;
 
-    const rows: ConcordanceRow[] = selected.map(({ session, passage, passageNumber, speech, offsets }) => {
+    const rows: ConcordanceRow[] = selected.map(({ session, transcript, passage, passageNumber, speech, offsets }) => {
       const slice = formatConcordanceSlice(speech, offsets, CONCORDANCE_CONTEXT_CHARS);
       return {
         sessionId: session.id,
         sessionSlug: session.slug || session.id,
         sessionTitle: session.title,
-        sourceName: session.sourceName,
-        origin: session.origin,
-        transcriptId: session.defaultTranscriptId,
+        sourceName: transcript.sourceName,
+        origin: transcript.transcriptOrigin,
+        transcriptId: transcript.id,
+        transcriptGeneration: transcript.generation,
+        transcriptRole: transcript.role,
         ages: [...session.ages],
         inferredAge: session.inferredAge,
         passageNumber,

@@ -107,6 +107,7 @@ export default function SearchPageClient({
     ageMin: urlState.ageMin ?? null,
     ageMax: urlState.ageMax ?? null,
     sort: urlState.sort,
+    widened: urlState.widened,
     retryToken,
   }), [retryToken, urlState]);
 
@@ -331,6 +332,7 @@ export default function SearchPageClient({
           speaker: urlState.speaker,
           ageMin: urlState.ageMin ?? null,
           ageMax: urlState.ageMax ?? null,
+          widened: urlState.widened,
           page: data.page,
         });
         let emitted = false;
@@ -350,6 +352,7 @@ export default function SearchPageClient({
             results: data.total,
             page: data.page,
             view: 'concordance',
+            widened: urlState.widened,
             origin: urlState.origin,
             marker: urlState.marker,
             theme: urlState.topic,
@@ -431,6 +434,7 @@ export default function SearchPageClient({
         || urlState.marker
         || urlState.ageMin !== undefined
         || urlState.ageMax !== undefined
+        || urlState.widened
         || data.page > 1
         || repeatedSubmission
       ) {
@@ -445,6 +449,7 @@ export default function SearchPageClient({
           ageMin: urlState.ageMin ?? null,
           ageMax: urlState.ageMax ?? null,
           sort: urlState.sort,
+          widened: urlState.widened,
           page: data.page,
         });
         let emitted = false;
@@ -464,6 +469,7 @@ export default function SearchPageClient({
             results: data.total,
             page: data.page,
             view: sessionView,
+            widened: urlState.widened,
             origin: urlState.origin,
             marker: urlState.marker,
             theme: urlState.topic,
@@ -664,6 +670,15 @@ export default function SearchPageClient({
     );
   };
 
+  const handleWidenedChange = (checked: boolean) => {
+    cancelQueryDebounce();
+    pendingViewChange.current = false;
+    focusResultsOnLoad.current = false;
+    submittedDraftRef.current = false;
+    trackArchiveEvent('filter_changed', { filter: 'widened', value: checked });
+    commitState({ ...currentBaseState(), widened: checked, page: 1 }, 'push');
+  };
+
   const handleClearFilters = () => {
     cancelQueryDebounce();
     cancelFocusResultsFrame();
@@ -684,6 +699,7 @@ export default function SearchPageClient({
       sort: 'age-asc',
       view: urlState.view,
       page: 1,
+      widened: false,
     }, 'push', { explicitSort: false });
   };
 
@@ -850,6 +866,23 @@ export default function SearchPageClient({
                   </p>
                 </fieldset>
 
+                <div className="widened-search-control">
+                  <label className="widened-search-label" htmlFor="widened-search">
+                    <input
+                      id="widened-search"
+                      name="widened"
+                      type="checkbox"
+                      checked={urlState.widened}
+                      aria-describedby="widened-search-help"
+                      onChange={event => handleWidenedChange(event.target.checked)}
+                    />
+                    <span>Include all transcripts</span>
+                  </label>
+                  <p id="widened-search-help" className="small muted widened-search-note">
+                    Searches default transcripts and guides by default. Turn on to also search earlier generations, TalkBank AI drafts, and comparison or evaluation transcripts.
+                  </p>
+                </div>
+
                 <LinguisticFilters
                   marker={urlState.marker}
                   speaker={urlState.speaker}
@@ -911,19 +944,29 @@ export default function SearchPageClient({
                 </div>
                 <p className="small muted search-status" role="status">
                   {isConcordance
-                    ? formatConcordanceStatus(visibleConcordance, busyKind, Boolean(urlState.query))
-                    : formatSearchStatus(visibleSearch, busyKind)}
+                    ? formatConcordanceStatus(visibleConcordance, busyKind, Boolean(urlState.query), urlState.widened)
+                    : formatSearchStatus(visibleSearch, busyKind, urlState.widened)}
                 </p>
               </div>
 
               <p className="small muted results-reading-note">
                 {urlState.view === 'concordance' ? (
+                  urlState.widened ? (
+                    <>
+                      Exact passages across all transcripts (no guides), youngest first; transcripts, origins, and unreviewed drafts labelled (<a href="/about">About</a>).
+                    </>
+                  ) : (
+                    <>
+                      Exact default-transcript passages only (no guides), youngest first; transcripts, origins, and unreviewed drafts labelled (<a href="/about">About</a>).
+                    </>
+                  )
+                ) : urlState.widened ? (
                   <>
-                    Exact transcript passages only (no guides), youngest first; origins and unreviewed drafts labelled (<a href="/about">About</a>).
+                    All transcripts (including earlier generations, TalkBank AI drafts, and comparison or evaluation transcripts) and AI-written guides; every hit names its transcript and origin (<a href="/about">About</a>).
                   </>
                 ) : (
                   <>
-                    AI-written guides; transcript origins, unreviewed drafts, and inferred ages labelled (<a href="/about">About</a>).
+                    Default transcripts and AI-written guides; transcript origins, unreviewed drafts, and inferred ages labelled (<a href="/about">About</a>).
                   </>
                 )}
               </p>
@@ -980,6 +1023,7 @@ export default function SearchPageClient({
                   ) : visibleConcordance && visibleConcordance.rows.length > 0 ? (
                     <ConcordanceTable
                       concordance={visibleConcordance}
+                      widened={urlState.widened}
                       returnTo={canonicalHref}
                       onBeforeSessionNavigate={flushAnalyticsBeforeNavigate}
                     />

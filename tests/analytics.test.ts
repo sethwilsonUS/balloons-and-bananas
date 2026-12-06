@@ -64,15 +64,34 @@ test('event allowlist rejects arbitrary text in known fields and oversized/nonfi
   assert.equal(sanitizeArchiveEvent('audio_error', { recordingId: RECORDING, errorCode: 'private error message' }), null);
   assert.equal(sanitizeArchiveEvent('audio_start', { origin: 'archived_research' }), null);
 
-  // Concordance view is allowlisted without permitting arbitrary view names or query text.
+  // Concordance view and widened search boolean are allowlisted without permitting arbitrary view names or query text.
   assert.deepEqual(
     sanitizeArchiveEvent('view_changed', { view: 'concordance' }),
     { name: 'view_changed', properties: { view: 'concordance' } },
   );
   assert.deepEqual(
-    sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'concordance', query: 'private-words' }),
-    { name: 'search_completed', properties: { results: 5, queryLength: 10, view: 'concordance' } },
+    sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'concordance', widened: true, query: 'private-words' }),
+    { name: 'search_completed', properties: { results: 5, queryLength: 10, view: 'concordance', widened: true } },
   );
+  for (const badWidened of ['true', 'v1', 'private-query', 1, null]) {
+    assert.equal(
+      sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'details', widened: badWidened }),
+      null,
+    );
+    assert.equal(
+      sanitizeArchiveEvent('filter_changed', { filter: 'widened', value: badWidened }),
+      null,
+    );
+  }
+  assert.deepEqual(
+    sanitizeArchiveEvent('filter_changed', { filter: 'widened', value: true }),
+    { name: 'filter_changed', properties: { filter: 'widened', value: true } },
+  );
+  assert.deepEqual(
+    sanitizeArchiveEvent('filter_changed', { filter: 'widened', value: false }),
+    { name: 'filter_changed', properties: { filter: 'widened', value: false } },
+  );
+  assert.equal(sanitizeArchiveEvent('filter_changed', { filter: 'theme', value: true }), null);
   assert.deepEqual(
     sanitizeArchiveEvent('recording_open', { recordingId: RECORDING, origin: 'archived_research', view: 'concordance', action: 'passage', passage: 3 }),
     { name: 'recording_open', properties: { recordingId: RECORDING, action: 'passage', origin: 'archived_research', view: 'concordance', passage: 3 } },

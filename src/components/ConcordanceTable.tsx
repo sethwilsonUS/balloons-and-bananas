@@ -2,6 +2,7 @@
 
 import { trackArchiveEvent } from '../lib/analytics';
 import { buildSessionHrefFromSearch } from '../lib/search-params';
+import { formatTranscriptAttribution } from '../lib/sessions';
 import type { ConcordanceResponse, TranscriptOrigin } from '../lib/types';
 import SessionAge from './SessionAge';
 
@@ -11,24 +12,27 @@ const concordanceOriginLabels: Record<TranscriptOrigin, string> = {
   local_ai_draft: 'Local AI draft (unreviewed)',
 };
 
-function formatConcordanceCaption(concordance: ConcordanceResponse): string {
+function formatConcordanceCaption(concordance: ConcordanceResponse, widened: boolean): string {
   const { total, sessionCount, page, pages, pageSize } = concordance;
   const passageWord = total === 1 ? 'passage' : 'passages';
   const sessionWord = sessionCount === 1 ? 'session' : 'sessions';
+  const scopeNote = widened ? ', including all transcripts' : '';
   if (pages > 1) {
     const first = (page - 1) * pageSize + 1;
     const last = Math.min(page * pageSize, total);
-    return `Concordance of exact transcript matches: showing passages ${first.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()} across ${sessionCount.toLocaleString()} ${sessionWord} (page ${page} of ${pages}), ordered by child age (youngest first).`;
+    return `Concordance of exact transcript matches${scopeNote}: showing passages ${first.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()} across ${sessionCount.toLocaleString()} ${sessionWord} (page ${page} of ${pages}), ordered by child age (youngest first).`;
   }
-  return `Concordance of exact transcript matches: ${total.toLocaleString()} ${passageWord} across ${sessionCount.toLocaleString()} ${sessionWord}, ordered by child age (youngest first).`;
+  return `Concordance of exact transcript matches${scopeNote}: ${total.toLocaleString()} ${passageWord} across ${sessionCount.toLocaleString()} ${sessionWord}, ordered by child age (youngest first).`;
 }
 
 export default function ConcordanceTable({
   concordance,
+  widened = false,
   returnTo,
   onBeforeSessionNavigate,
 }: {
   concordance: ConcordanceResponse;
+  widened?: boolean;
   returnTo?: string;
   onBeforeSessionNavigate?: () => void;
 }) {
@@ -43,7 +47,7 @@ export default function ConcordanceTable({
     >
       <table className="concordance-table">
         <caption className="concordance-caption">
-          {formatConcordanceCaption(concordance)}
+          {formatConcordanceCaption(concordance, widened)}
         </caption>
         <thead>
           <tr>
@@ -70,9 +74,14 @@ export default function ConcordanceTable({
               passage: row.passageNumber,
             };
             const hasAge = row.ages.length > 0 || Boolean(row.inferredAge);
+            const transcriptLabel = formatTranscriptAttribution({
+              transcriptId: row.transcriptId,
+              generation: row.transcriptGeneration,
+              role: row.transcriptRole,
+            });
 
             return (
-              <tr key={`${row.sessionId}-p${row.passageNumber}`}>
+              <tr key={`${row.sessionId}-${row.transcriptId}-p${row.passageNumber}`}>
                 <th scope="row" className="concordance-session-cell">
                   <a
                     className="concordance-session-link"
@@ -98,6 +107,10 @@ export default function ConcordanceTable({
                   {' '}
                   <span className={`origin-badge concordance-origin ${row.origin}`}>
                     {concordanceOriginLabels[row.origin]}
+                  </span>
+                  {' '}
+                  <span className="small muted concordance-transcript-label">
+                    {transcriptLabel}
                   </span>
                 </th>
                 <td className="concordance-age-cell">
