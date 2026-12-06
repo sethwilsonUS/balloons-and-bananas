@@ -38,11 +38,11 @@ test('homepage arrives fully server-rendered before JS with zero "Opening the ar
   expect(html).toContain('Browse by age');
   expect(html).toContain('Themes');
   expect(html).toContain('Research &amp; methods');
-  expect(html).toContain('4 sessions');
+  expect(html).toContain('5 sessions');
   expect(html).toContain('3 original recordings');
   expect(html).toContain('2 archived research transcripts');
   expect(html).toContain('1 TalkBank AI draft');
-  expect(html).toContain('1 local AI draft');
+  expect(html).toContain('2 local AI drafts');
   expect(html).toContain('href="/about"');
 
   // 2. Render in a browser context with JavaScript completely disabled
@@ -57,7 +57,7 @@ test('homepage arrives fully server-rendered before JS with zero "Opening the ar
     await expect(noJsPage.getByRole('searchbox', { name: 'Search the archive' })).toBeVisible();
     await expect(noJsPage.locator('.home-entry-grid h3')).toHaveText(['Browse by age', 'Themes', 'Research & methods']);
     await expect(noJsPage.locator('.home-provenance > p')).toHaveCount(1);
-    await expect(noJsPage.locator('.home-provenance > p')).toContainText('4 sessions');
+    await expect(noJsPage.locator('.home-provenance > p')).toContainText('5 sessions');
     await expect(noJsPage.locator('.home-provenance > p')).toContainText('3 original recordings');
     await expect(noJsPage.locator('.home-provenance > p').getByRole('link', { name: 'About sources, methods, and privacy' })).toHaveAttribute('href', '/about');
 
@@ -97,8 +97,8 @@ test('homepage presents masthead, single search box above the three entry points
   await expect(page.locator('main .eyebrow')).toHaveCount(0);
 
   // Browse by age shows live count and explicit source/inferred age span
-  await expect(entryRows.nth(0)).toContainText('4 sessions');
-  await expect(entryRows.nth(0)).toContainText('source and filename-inferred ages (1 year, 8 months to 2 years, 6 months)');
+  await expect(entryRows.nth(0)).toContainText('5 sessions');
+  await expect(entryRows.nth(0)).toContainText('source and filename-inferred ages (1 year, 8 months to 2 years, 9 months)');
   await expect(entryRows.nth(0).getByRole('link', { name: /Browse by age/i })).toHaveAttribute('href', '/sessions');
 
   // Themes shows balanced curated theme soft chips linking to /search?topic=...
@@ -113,11 +113,11 @@ test('homepage presents masthead, single search box above the three entry points
   // Provenance is summarised in exactly one plain paragraph capped at 68ch and linking to /about
   const provenanceParagraphs = page.locator('.home-provenance > p');
   await expect(provenanceParagraphs).toHaveCount(1);
-  await expect(provenanceParagraphs.first()).toContainText('4 sessions');
+  await expect(provenanceParagraphs.first()).toContainText('5 sessions');
   await expect(provenanceParagraphs.first()).toContainText('3 original recordings');
   await expect(provenanceParagraphs.first()).toContainText('2 archived research transcripts');
   await expect(provenanceParagraphs.first()).toContainText('1 TalkBank AI draft');
-  await expect(provenanceParagraphs.first()).toContainText('1 local AI draft');
+  await expect(provenanceParagraphs.first()).toContainText('2 local AI drafts');
   await expect(provenanceParagraphs.first()).toContainText('unreviewed');
   await expect(provenanceParagraphs.first()).toContainText('AI-written guides');
   await expect(provenanceParagraphs.first()).toContainText('filename-inferred ages are always labelled');

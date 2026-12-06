@@ -1,5 +1,5 @@
 import { filenameStem } from './age';
-import type { Session } from './types';
+import type { Session, SessionTranscript } from './types';
 
 export const SESSION_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -54,4 +54,26 @@ export function findSessionBySlug(sessions: readonly Session[], rawSlug: string)
   const match = sessions.find(session => session.slug.toLowerCase() === lowered);
   if (!match) return null;
   return { session: match, canonical: match.slug === rawSlug };
+}
+
+/** Resolve a session's transcript by explicit ID, returning null if absent. */
+export function getSessionTranscript(
+  session: Pick<Session, 'transcripts'>,
+  transcriptId: string,
+): SessionTranscript | null {
+  return session.transcripts.find(transcript => transcript.id === transcriptId) ?? null;
+}
+
+/** Resolve a session's default transcript per ADR 0006. */
+export function getDefaultTranscript(
+  session: Pick<Session, 'transcripts' | 'defaultTranscriptId'>,
+): SessionTranscript {
+  return getSessionTranscript(session, session.defaultTranscriptId) ?? session.transcripts[0];
+}
+
+/** Resolve a session's original transcript (the one legacy/unqualified links target). */
+export function getOriginalTranscript(
+  session: Pick<Session, 'transcripts' | 'originalTranscriptId'>,
+): SessionTranscript {
+  return getSessionTranscript(session, session.originalTranscriptId) ?? session.transcripts[0];
 }

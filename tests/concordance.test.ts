@@ -12,26 +12,44 @@ import {
 import type { ArchiveData, Passage, Session } from '../src/lib/types';
 
 function mockSession(id: string, changes: Partial<Session> = {}): Session {
+  const origin = changes.origin ?? 'archived_research';
+  const sourceName = changes.sourceName ?? `${id}.cha`;
+  const sources = changes.sources ?? [];
+  const transcript = changes.transcript ?? [];
+  const sourceSha256 = changes.sourceSha256 ?? '';
+  const transcriptId = origin === 'archived_research' ? 'archived-research' : origin === 'talkbank_ai_draft' ? 'talkbank-ai' : 'v1';
   return {
     id,
     slug: id,
     legacyId: id,
-    sourceName: `${id}.cha`,
+    sourceName,
     title: `Session ${id}`,
     overview: 'Synthetic session overview.',
-    origin: 'archived_research',
+    origin,
     topics: [],
     dates: [],
     ages: [],
     inferredAge: null,
     recordings: [],
     preferredRecordingId: null,
-    sources: [],
+    sources,
     moments: [],
     limits: [],
-    transcript: [],
-    sourceSha256: '',
+    transcript,
+    sourceSha256,
     association: '',
+    transcripts: [{
+      id: transcriptId,
+      transcriptOrigin: origin,
+      generation: origin === 'local_ai_draft' ? 'v1' : null,
+      role: origin === 'local_ai_draft' ? 'primary' : 'source',
+      sourceName,
+      sources,
+      passages: transcript,
+      sourceSha256,
+    }],
+    defaultTranscriptId: transcriptId,
+    originalTranscriptId: transcriptId,
     ...changes,
   };
 }

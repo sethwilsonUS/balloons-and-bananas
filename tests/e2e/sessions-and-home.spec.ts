@@ -97,11 +97,11 @@ test('functional homepage / renders per request with private headers, search for
   );
 
   // Live collection counts and one-paragraph provenance summary linking to /about
-  await expect(page.locator('.source-key')).toContainText('4 sessions');
+  await expect(page.locator('.source-key')).toContainText('5 sessions');
   await expect(page.locator('.source-key')).toContainText('3 original recordings');
   await expect(page.locator('.source-key')).toContainText('2 archived research');
   await expect(page.locator('.source-key')).toContainText('1 TalkBank AI draft');
-  await expect(page.locator('.source-key')).toContainText('1 local AI draft');
+  await expect(page.locator('.source-key')).toContainText('2 local AI drafts');
   await expect(page.locator('.source-key').getByRole('link', { name: /About sources, methods, and privacy/i })).toHaveAttribute('href', '/about');
 
   // Obsolete #access= fragment is stripped cleanly on /
@@ -215,7 +215,7 @@ test('/sessions renders per request with private headers, six-month age-band hea
   await expect(bandHeadings).toHaveText([
     '1;6–1;11 — 1 session',
     '2;0–2;5 — 1 session',
-    '2;6–2;11 — 1 session',
+    '2;6–2;11 — 2 sessions',
     'Age unknown — 1 session',
   ]);
 
@@ -227,7 +227,7 @@ test('/sessions renders per request with private headers, six-month age-band hea
   await expect(jumpLinks.nth(1)).toHaveAttribute('href', '#age-2-0');
   await expect(jumpLinks.nth(1)).toHaveAccessibleName('2;0–2;5 — 1 session');
   await expect(jumpLinks.nth(2)).toHaveAttribute('href', '#age-2-6');
-  await expect(jumpLinks.nth(2)).toHaveAccessibleName('2;6–2;11 — 1 session');
+  await expect(jumpLinks.nth(2)).toHaveAccessibleName('2;6–2;11 — 2 sessions');
   await expect(jumpLinks.nth(3)).toHaveAttribute('href', '#age-unknown');
   await expect(jumpLinks.nth(3)).toHaveAccessibleName('Age unknown — 1 session');
 
@@ -249,7 +249,10 @@ test('/sessions renders per request with private headers, six-month age-band hea
   await expect(page.locator('#age-2-0 h3 a')).toHaveText(['Yellow submarine in the courtyard']);
   await expect(page.locator('#age-2-0 h3 a').first()).toHaveAttribute('href', '/sessions/020110-tb');
 
-  await expect(page.locator('#age-2-6 h3 a')).toHaveText(['Paper lighthouse and harbor bells']);
+  await expect(page.locator('#age-2-6 h3 a')).toHaveText([
+    'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
+  ]);
   await expect(page.locator('#age-2-6 h3 a').first()).toHaveAttribute('href', '/sessions/020604-local');
 
   await expect(page.locator('#age-unknown h3 a')).toHaveText(['Cardboard observatory without audio']);
@@ -302,7 +305,7 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   const status = page.locator('.sessions-browse-status');
 
   await expect(detailsButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(status).toHaveText('Showing all 4 sessions across 4 age bands, youngest first');
+  await expect(status).toHaveText('Showing all 5 sessions across 4 age bands, youngest first');
 
   // Switch to List view via keyboard Enter and verify VIEW_STORAGE_KEY persistence across reload (with zero archive text in storage)
   await listButton.focus();
@@ -310,6 +313,7 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   await page.keyboard.press('Enter');
   await expect(listButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sessions-compact-list')).toHaveCount(4);
+  await expect(page.locator('.session-list-row')).toHaveCount(5);
 
   const storedView = await page.evaluate(() => window.localStorage.getItem('balloons-and-bananas:recordings-view'));
   expect(storedView).toBe('list');
@@ -326,6 +330,7 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   await page.reload();
   await expect(listButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sessions-compact-list')).toHaveCount(4);
+  await expect(page.locator('.session-list-row')).toHaveCount(5);
 
   // Audit List view in 320px reflow and across all themes
   await page.setViewportSize({ width: 320, height: 800 });
@@ -337,6 +342,7 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   await detailsButton.click();
   await expect(detailsButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sessions-detail-list')).toHaveCount(4);
+  await expect(page.locator('.session-card')).toHaveCount(5);
   expect(await page.evaluate(() => window.localStorage.getItem('balloons-and-bananas:recordings-view'))).toBe('details');
 
   // Explicitly clicking Details when storage holds a stale 'list' value overwrites storage so reload stays Details
@@ -349,7 +355,7 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   // Transcript origin filter updates DOM, live status, and URL, and supports Back/Forward
   await originSelect.selectOption('archived_research');
   await expect(page).toHaveURL(/\/sessions\?origin=archived_research$/);
-  await expect(status).toHaveText('Showing 2 of 4 sessions (archived research) across 2 age bands, youngest first');
+  await expect(status).toHaveText('Showing 2 of 5 sessions (archived research) across 2 age bands, youngest first');
   await expect(page.locator('.age-band-group h2')).toHaveText([
     '1;6–1;11 — 1 session',
     'Age unknown — 1 session',
@@ -361,9 +367,12 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
 
   await originSelect.selectOption('local_ai_draft');
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);
-  await expect(status).toHaveText('Showing 1 of 4 sessions (local AI draft) across 1 age band, youngest first');
-  await expect(page.locator('.age-band-group h2')).toHaveText(['2;6–2;11 — 1 session']);
-  await expect(page.locator('.age-band-group h3 a')).toHaveText(['Paper lighthouse and harbor bells']);
+  await expect(status).toHaveText('Showing 2 of 5 sessions (local AI draft) across 1 age band, youngest first');
+  await expect(page.locator('.age-band-group h2')).toHaveText(['2;6–2;11 — 2 sessions']);
+  await expect(page.locator('.age-band-group h3 a')).toHaveText([
+    'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
+  ]);
 
   // Back restores archived_research; Forward restores local_ai_draft
   await page.goBack();
@@ -377,7 +386,10 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   await page.goForward();
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);
   await expect(originSelect).toHaveValue('local_ai_draft');
-  await expect(page.locator('.age-band-group h3 a')).toHaveText(['Paper lighthouse and harbor bells']);
+  await expect(page.locator('.age-band-group h3 a')).toHaveText([
+    'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
+  ]);
 
   // Clicking a filtered session and pressing Back preserves the filtered /sessions?origin= view
   await page.locator('.age-band-group h3 a').first().click();
@@ -385,13 +397,16 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
   await page.goBack();
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);
   await expect(originSelect).toHaveValue('local_ai_draft');
-  await expect(page.locator('.age-band-group h3 a')).toHaveText(['Paper lighthouse and harbor bells']);
+  await expect(page.locator('.age-band-group h3 a')).toHaveText([
+    'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
+  ]);
 
   // Show all origins button clears filter cleanly
   await page.getByRole('button', { name: 'Show all origins' }).click();
   await expect(page).toHaveURL(/\/sessions$/);
   await expect(originSelect).toHaveValue('');
-  await expect(status).toHaveText('Showing all 4 sessions across 4 age bands, youngest first');
+  await expect(status).toHaveText('Showing all 5 sessions across 4 age bands, youngest first');
 
   // Direct SSR load with valid ?origin= and with invalid ?origin=
   await page.goto('/sessions?origin=talkbank_ai_draft');
@@ -400,7 +415,7 @@ test('/sessions preserves Details/List preference via VIEW_STORAGE_KEY, filters 
 
   await page.goto('/sessions?origin=not-a-valid-origin');
   await expect(originSelect).toHaveValue('');
-  await expect(page.locator('.age-band-group h3 a')).toHaveCount(4);
+  await expect(page.locator('.age-band-group h3 a')).toHaveCount(5);
 
   // Audit Details view in 320px reflow and across all themes
   await page.setViewportSize({ width: 320, height: 800 });

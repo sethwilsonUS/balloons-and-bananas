@@ -102,15 +102,15 @@ test('summarizeArchiveForAbout computes live request-time counts across origins,
 
   const summary = summarizeArchiveForAbout(data);
   assert.deepEqual(summary, {
-    sessions: 4,
+    sessions: 5,
     recordings: 3,
     listeningCopies: 1,
-    moments: 6,
+    moments: 7,
     original: 2,
     talkbankAi: 1,
-    localAi: 1,
+    localAi: 2,
     sourceAgeSessions: 2,
-    inferredAgeSessions: 1,
+    inferredAgeSessions: 2,
     unagedSessions: 1,
     documents: 3,
   });

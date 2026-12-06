@@ -1,6 +1,7 @@
 import type { LinguisticMarkerId, LinguisticSpeaker } from './linguistic-markers';
 
 export type TranscriptOrigin = 'archived_research' | 'talkbank_ai_draft' | 'local_ai_draft';
+export type TranscriptRole = 'source' | 'primary' | 'comparison' | 'evaluation';
 export interface Recording {
   id: string;
   name: string;
@@ -15,6 +16,16 @@ export interface Recording {
 export interface SourceFile { id: string; name: string; format: string; label: string }
 export interface Moment { title: string; description: string; start: number | null; end: number | null; locator: string }
 export interface Passage { text: string; start?: number | null; end?: number | null; speaker?: string }
+export interface SessionTranscript {
+  id: string;
+  transcriptOrigin: TranscriptOrigin;
+  generation: string | null;
+  role: TranscriptRole;
+  sourceName: string;
+  sources: SourceFile[];
+  passages: Passage[];
+  sourceSha256: string;
+}
 export type SearchSort = 'age-asc' | 'age-desc' | 'relevance';
 export interface Session {
   id: string;
@@ -36,8 +47,14 @@ export interface Session {
   transcript: Passage[];
   sourceSha256: string;
   association: string;
+  transcripts: SessionTranscript[];
+  defaultTranscriptId: string;
+  originalTranscriptId: string;
 }
-export type SessionCard = Omit<Session, 'transcript' | 'moments' | 'limits' | 'sourceSha256' | 'association' | 'sources'>;
+export type SessionCard = Omit<
+  Session,
+  'transcript' | 'transcripts' | 'defaultTranscriptId' | 'originalTranscriptId' | 'moments' | 'limits' | 'sourceSha256' | 'association' | 'sources'
+>;
 export interface ArchiveDocument {
   id: string;
   title: string;

@@ -118,7 +118,10 @@ async function main() {
       if (moment.title) phrases.add(moment.title);
       if (moment.description) phrases.add(moment.description);
     }
-    for (const passage of entry.transcript || []) {
+    const passages = Array.isArray(entry.transcripts)
+      ? entry.transcripts.flatMap(transcript => transcript.passages || [])
+      : (entry.transcript || []);
+    for (const passage of passages) {
       const firstLine = String(passage.text || '').split('\n')[0].trim();
       if (firstLine.length >= 16) phrases.add(firstLine);
     }

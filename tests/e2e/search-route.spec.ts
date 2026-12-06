@@ -128,12 +128,13 @@ test('filter changes update the URL cleanly, empty query acts as filtered browsi
   const resultsHeading = page.locator('.results-toolbar h2');
   const cardLinks = page.locator('.session-card h3 a');
 
-  // Empty /search browses all 4 sessions youngest-first (unaged last)
-  await expect(resultsHeading).toHaveText('4 sessions');
+  // Empty /search browses all 5 sessions youngest-first (unaged last)
+  await expect(resultsHeading).toHaveText('5 sessions');
   await expect(cardLinks).toHaveText([
     'Blue locomotive and wooden bridge',
     'Yellow submarine in the courtyard',
     'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
     'Cardboard observatory without audio',
   ]);
   await expect(page).toHaveTitle('Search · The Seth Tapes');
@@ -176,7 +177,7 @@ test('filter changes update the URL cleanly, empty query acts as filtered browsi
   await page.goBack();
   await expect(page).toHaveURL(/\/search$/);
   await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('');
-  await expect(resultsHeading).toHaveText('4 sessions');
+  await expect(resultsHeading).toHaveText('5 sessions');
 
   // Browser Forward twice -> restores topic + ageMin
   await page.goForward();
@@ -190,7 +191,7 @@ test('filter changes update the URL cleanly, empty query acts as filtered browsi
 
   // Invalid URL parameters are cleanly ignored without errors
   await page.goto('/search?topic=Nonexistent&origin=bogus&sort=oldest&view=grid&page=-5&ageMin=abc&ageMax=999');
-  await expect(resultsHeading).toHaveText('4 sessions');
+  await expect(resultsHeading).toHaveText('5 sessions');
   await expect(page.locator('.error-panel')).toHaveCount(0);
   await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Transcript origin')).toHaveValue('');
@@ -200,14 +201,14 @@ test('filter changes update the URL cleanly, empty query acts as filtered browsi
 
   // Inverted age range in URL is safely ignored without failing
   await page.goto('/search?ageMin=30&ageMax=20');
-  await expect(resultsHeading).toHaveText('4 sessions');
+  await expect(resultsHeading).toHaveText('5 sessions');
   await expect(page.locator('.error-panel')).toHaveCount(0);
   await expect(page.getByLabel('From age')).toHaveValue('');
   await expect(page.getByLabel('To age')).toHaveValue('');
 
   // Continuous typing across the debounce boundary never drops keystrokes or overwrites input
   await page.goto('/search');
-  await expect(resultsHeading).toHaveText('4 sessions');
+  await expect(resultsHeading).toHaveText('5 sessions');
   const searchInput = page.getByLabel('Search sessions and transcripts');
   await searchInput.click();
   await searchInput.pressSequentially('loco', { delay: 30 });
@@ -268,12 +269,13 @@ test('age-range filter uses source-or-inferred age, excludes unaged sessions, co
   const resultsHeading = page.locator('.results-toolbar h2');
   const cardLinks = page.locator('.session-card h3 a');
 
-  // 2;00..2;11 (24..35) includes source age 2;01.10 and inferred age 2;06.04, excluding 1;08.15 and unaged 011103
+  // 2;00..2;11 (24..35) includes source age 2;01.10 and inferred ages 2;06.04 and 2;09.12, excluding 1;08.15 and unaged 011103
   await page.goto('/search?ageMin=24&ageMax=35');
-  await expect(resultsHeading).toHaveText('2 sessions');
+  await expect(resultsHeading).toHaveText('3 sessions');
   await expect(cardLinks).toHaveText([
     'Yellow submarine in the courtyard',
     'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
   ]);
 
   // Narrow To age to 2;05 (29 months) -> only Yellow submarine (2;01.10) matches
@@ -286,8 +288,11 @@ test('age-range filter uses source-or-inferred age, excludes unaged sessions, co
   await page.getByLabel('From age').selectOption('30');
   await expect(page).toHaveURL(/\/search\?ageMin=30$/);
   await expect(page.getByLabel('To age')).toHaveValue('');
-  await expect(resultsHeading).toHaveText('1 session');
-  await expect(cardLinks).toHaveText(['Paper lighthouse and harbor bells']);
+  await expect(resultsHeading).toHaveText('2 sessions');
+  await expect(cardLinks).toHaveText([
+    'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
+  ]);
 
   // Combine ageMin with a text query ("locomotive") and submit
   await page.getByLabel('Search sessions and transcripts').fill('locomotive');
@@ -300,7 +305,7 @@ test('age-range filter uses source-or-inferred age, excludes unaged sessions, co
   // Clear filters resets query, age range, and sort back to unfiltered /search
   await page.getByRole('button', { name: /Clear filters/i }).click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(resultsHeading).toHaveText('4 sessions');
+  await expect(resultsHeading).toHaveText('5 sessions');
   await expect(page.getByLabel('From age')).toHaveValue('');
   await expect(page.getByLabel('Search sessions and transcripts')).toHaveValue('');
 
@@ -407,7 +412,7 @@ test('in-flight search requests cancel cleanly on rapid view switches without st
   const status = page.locator('.search-status');
   const detailsButton = page.getByRole('button', { name: 'Details', exact: true });
   const listButton = page.getByRole('button', { name: 'List', exact: true });
-  await expect(status).toHaveText('1–4 of 4 sessions');
+  await expect(status).toHaveText('1–5 of 5 sessions');
 
   let releaseSlowList = () => {};
   let slowListIntercepted = false;

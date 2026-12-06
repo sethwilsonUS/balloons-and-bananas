@@ -4,26 +4,44 @@ import { deriveSessionSlug, findSessionBySlug, isValidSessionSlug } from '../src
 import type { Session } from '../src/lib/types';
 
 function mockSession(slug: string, overrides: Partial<Session> = {}): Session {
+  const origin = overrides.origin ?? 'archived_research';
+  const sourceName = overrides.sourceName ?? `transcripts/${slug}.cha`;
+  const sources = overrides.sources ?? [];
+  const transcript = overrides.transcript ?? [];
+  const sourceSha256 = overrides.sourceSha256 ?? '';
+  const transcriptId = origin === 'archived_research' ? 'archived-research' : origin === 'talkbank_ai_draft' ? 'talkbank-ai' : 'v1';
   return {
     id: `archive-${slug}`,
     slug,
     legacyId: `archive-${slug}`,
-    sourceName: `transcripts/${slug}.cha`,
+    sourceName,
     title: `Session ${slug}`,
     overview: 'Synthetic overview.',
-    origin: 'archived_research',
+    origin,
     topics: [],
     dates: [],
     ages: [],
     inferredAge: null,
     recordings: [],
     preferredRecordingId: null,
-    sources: [],
+    sources,
     moments: [],
     limits: [],
-    transcript: [],
-    sourceSha256: '',
+    transcript,
+    sourceSha256,
     association: '',
+    transcripts: [{
+      id: transcriptId,
+      transcriptOrigin: origin,
+      generation: origin === 'local_ai_draft' ? 'v1' : null,
+      role: origin === 'local_ai_draft' ? 'primary' : 'source',
+      sourceName,
+      sources,
+      passages: transcript,
+      sourceSha256,
+    }],
+    defaultTranscriptId: transcriptId,
+    originalTranscriptId: transcriptId,
     ...overrides,
   };
 }

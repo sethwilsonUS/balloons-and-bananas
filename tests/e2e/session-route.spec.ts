@@ -340,6 +340,29 @@ test('search cards link to /sessions/<slug>, browser Back restores previous resu
   await expect(page.locator('.results-toolbar h2')).toHaveText('2 sessions');
 });
 
+test('two-transcript fixture session renders its default transcript, searches cleanly, keeps private headers, and passes axe across themes', async ({ page, request }) => {
+  const response = await request.get('/sessions/020912-pinwheel');
+  expect(response.status()).toBe(200);
+  expectPrivateHeaders(response, '/sessions/020912-pinwheel');
+
+  await page.goto('/search?q=silver+ribbon');
+  await expect(page.locator('.results-toolbar h2')).toHaveText('1 session');
+  const hitLink = page.getByRole('link', { name: /Paper pinwheel on the balcony/i });
+  await expect(hitLink).toBeVisible();
+  await expect(page.locator('.search-excerpt')).toContainText('Passage 3');
+  await expect(page.locator('.search-excerpt')).toContainText('silver ribbon flutter beside the pinwheel');
+
+  await hitLink.click();
+  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel\?from=%2Fsearch%3Fq%3Dsilver%2Bribbon#p3$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Paper pinwheel on the balcony' })).toBeVisible();
+  await expect(page.locator('#p3')).toHaveClass(/\bis-linked\b/);
+  await expect(page.locator('.transcript-line')).toHaveCount(3);
+  await expect(page.locator('dl.catalog-record')).toContainText('2 years, 9 months, 12 days');
+  await expect(page.locator('dl.catalog-record')).toContainText('Local AI draft');
+
+  await auditAllThemes(page, '/sessions/020912-pinwheel');
+});
+
 test('build-output check proves no synthetic fixture phrases appear anywhere in .next/', async () => {
   const output = execFileSync(process.execPath, ['scripts/check-build-output.mjs'], {
     encoding: 'utf8',

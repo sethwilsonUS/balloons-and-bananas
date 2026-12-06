@@ -47,7 +47,7 @@ test('age-band timeline renders semantic list navigator (zero canvas), VoiceOver
   const expectedBands = [
     { href: '#age-1-6', name: '1;6–1;11 — 1 session', id: 'age-1-6', prose: '1 year, 6 to 11 months' },
     { href: '#age-2-0', name: '2;0–2;5 — 1 session', id: 'age-2-0', prose: '2 years, 0 to 5 months' },
-    { href: '#age-2-6', name: '2;6–2;11 — 1 session', id: 'age-2-6', prose: '2 years, 6 to 11 months' },
+    { href: '#age-2-6', name: '2;6–2;11 — 2 sessions', id: 'age-2-6', prose: '2 years, 6 to 11 months' },
     { href: '#age-unknown', name: 'Age unknown — 1 session', id: 'age-unknown', prose: 'No source or filename-inferred age' },
   ];
 
@@ -77,15 +77,17 @@ test('age-band timeline renders semantic list navigator (zero canvas), VoiceOver
   // Every session on /sessions explicitly distinguishes source age vs inferred age vs unrecorded in Details view.
   await expect(page.locator('#age-1-6 dl.catalog-record')).toContainText('1 year, 8 months, 15 days (source age)');
   await expect(page.locator('#age-2-0 dl.catalog-record')).toContainText('2 years, 1 month, 10 days (source age)');
-  await expect(page.locator('#age-2-6 dl.catalog-record')).toContainText('2 years, 6 months, 4 days (inferred from filename)');
-  await expect(page.locator('#age-2-6 dl.catalog-record .inferred-age-link')).toHaveAttribute('href', '/about#inferred-ages');
+  await expect(page.locator('#age-2-6 dl.catalog-record').nth(0)).toContainText('2 years, 6 months, 4 days (inferred from filename)');
+  await expect(page.locator('#age-2-6 dl.catalog-record').nth(1)).toContainText('2 years, 9 months, 12 days (inferred from filename)');
+  await expect(page.locator('#age-2-6 dl.catalog-record .inferred-age-link').first()).toHaveAttribute('href', '/about#inferred-ages');
   await expect(page.locator('#age-unknown dl.catalog-record')).toContainText('Not recorded');
 
   // Switch to List view and verify source vs inferred age distinction remains explicit on every row.
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.locator('#age-1-6 dl.catalog-record')).toContainText('1 year, 8 months, 15 days (source age)');
   await expect(page.locator('#age-2-0 dl.catalog-record')).toContainText('2 years, 1 month, 10 days (source age)');
-  await expect(page.locator('#age-2-6 dl.catalog-record')).toContainText('2 years, 6 months, 4 days (inferred from filename)');
+  await expect(page.locator('#age-2-6 dl.catalog-record').nth(0)).toContainText('2 years, 6 months, 4 days (inferred from filename)');
+  await expect(page.locator('#age-2-6 dl.catalog-record').nth(1)).toContainText('2 years, 9 months, 12 days (inferred from filename)');
   await expect(page.locator('#age-unknown dl.catalog-record')).toContainText('Not recorded');
   await page.getByRole('button', { name: 'Details', exact: true }).click();
 });
@@ -148,15 +150,15 @@ test('age-band links are keyboard operable, linkable via /sessions#age-2-0, and 
   await originSelect.selectOption('local_ai_draft');
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);
   await expect(nav.locator('ul > li')).toHaveCount(1);
-  await nav.getByRole('link', { name: '2;6–2;11 — 1 session' }).click();
+  await nav.getByRole('link', { name: '2;6–2;11 — 2 sessions' }).click();
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft#age-2-6$/);
-  await expect(nav.getByRole('link', { name: '2;6–2;11 — 1 session' })).toHaveAttribute('aria-current', 'location');
+  await expect(nav.getByRole('link', { name: '2;6–2;11 — 2 sessions' })).toHaveAttribute('aria-current', 'location');
 
   // Back/Forward steps cleanly through hash and origin history.
   await page.goBack();
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);
   await expect(originSelect).toHaveValue('local_ai_draft');
-  await expect(nav.getByRole('link', { name: '2;6–2;11 — 1 session' })).not.toHaveAttribute('aria-current', 'location');
+  await expect(nav.getByRole('link', { name: '2;6–2;11 — 2 sessions' })).not.toHaveAttribute('aria-current', 'location');
 
   await page.goBack();
   await expect(page).toHaveURL(/\/sessions\?origin=archived_research#age-1-6$/);
@@ -170,8 +172,11 @@ test('age-band links are keyboard operable, linkable via /sessions#age-2-0, and 
   // Direct SSR load with both ?origin= and #age-2-6 works immediately.
   await page.goto('/sessions?origin=local_ai_draft#age-2-6');
   await expect(originSelect).toHaveValue('local_ai_draft');
-  await expect(nav.getByRole('link', { name: '2;6–2;11 — 1 session' })).toHaveAttribute('aria-current', 'location');
-  await expect(page.locator('#age-2-6 h3 a')).toHaveText(['Paper lighthouse and harbor bells']);
+  await expect(nav.getByRole('link', { name: '2;6–2;11 — 2 sessions' })).toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('#age-2-6 h3 a')).toHaveText([
+    'Paper lighthouse and harbor bells',
+    'Paper pinwheel on the balcony',
+  ]);
 
   expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
   expect(pageErrors, `Unexpected page errors: ${pageErrors.join('; ')}`).toEqual([]);

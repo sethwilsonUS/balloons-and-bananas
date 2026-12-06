@@ -62,10 +62,21 @@ async function main() {
   const excluded = Object.keys(privacy.excludedDocuments || {});
   check(excluded.length > 0, 'privacy_config_lists_excluded_documents');
   check(data.entries.length === 391, 'local_expected_session_count');
+  const defaultTranscript = entry => {
+    if (Array.isArray(entry.transcripts) && entry.transcripts.length > 0) {
+      return entry.transcripts.find(transcript => transcript.id === entry.defaultTranscriptId) || entry.transcripts[0];
+    }
+    return {
+      transcriptOrigin: entry.origin,
+      sourceName: entry.sourceName,
+      sources: entry.sources || [],
+      passages: entry.transcript || [],
+    };
+  };
   const sessionSlug = entry => entry.slug || (
-    entry.sourceName === 'transcripts-ai/0extra/82-supp/011119d.json'
+    defaultTranscript(entry).sourceName === 'transcripts-ai/0extra/82-supp/011119d.json'
       ? '011119d-82-supp'
-      : entry.sourceName.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase()
+      : defaultTranscript(entry).sourceName.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase()
   );
   const localSlugs = data.entries.map(sessionSlug);
   check(new Set(localSlugs).size === data.entries.length, 'local_unique_session_slugs');
@@ -93,9 +104,9 @@ async function main() {
     sessions: data.entries.length,
     recordings: originalAudio.length,
     moments: data.entries.reduce((n, entry) => n + entry.moments.length, 0),
-    original: data.entries.filter(entry => entry.origin === 'archived_research').length,
-    talkbankAi: data.entries.filter(entry => entry.origin === 'talkbank_ai_draft').length,
-    localAi: data.entries.filter(entry => entry.origin === 'local_ai_draft').length,
+    original: data.entries.filter(entry => defaultTranscript(entry).transcriptOrigin === 'archived_research').length,
+    talkbankAi: data.entries.filter(entry => defaultTranscript(entry).transcriptOrigin === 'talkbank_ai_draft').length,
+    localAi: data.entries.filter(entry => defaultTranscript(entry).transcriptOrigin === 'local_ai_draft').length,
   };
   check(expected.original === 78 && expected.talkbankAi === 13 && expected.localAi === 300, 'local_expected_provenance_counts');
 
@@ -122,7 +133,7 @@ async function main() {
   const root = await call('/', 'public_root');
   await expectStatus(root, 200, 'public_root', true);
   const html = await root.text();
-  const markers = ['Seth Wilson', 'An unlisted collection', data.entries[0].title, data.entries[0].sourceName, data.entries[0].overview].filter(Boolean);
+  const markers = ['Seth Wilson', 'An unlisted collection', data.entries[0].title, defaultTranscript(data.entries[0]).sourceName, data.entries[0].overview].filter(Boolean);
   check(markers.every(marker => !html.includes(marker)), 'public_root:no_static_archive');
   check(/<title>\s*The Seth Tapes\s*<\/title>/.test(html), 'public_root:archive_title');
   check(!html.includes('Opening the archive'), 'public_root:no_loading_flash');
@@ -180,12 +191,13 @@ async function main() {
     );
   }
 
-  const representative = data.entries.find(entry => entry.sources.length > 0);
+  const representative = data.entries.find(entry => defaultTranscript(entry).sources.length > 0);
   check(Boolean(representative), 'local_source_available');
+  const representativeSources = defaultTranscript(representative).sources;
   const endpoints = [
     ['/api/catalog', 'catalog'], ['/api/session', 'session'], ['/api/share', 'share'],
     [`/api/entries/${encodeURIComponent(representative.id)}`, 'entry'],
-    [`/api/assets/${encodeURIComponent(representative.sources[0].id)}`, 'asset'],
+    [`/api/assets/${encodeURIComponent(representativeSources[0].id)}`, 'asset'],
     [`/api/assets/${encodeURIComponent(audioFiles[0].id)}`, 'audio_asset'],
   ];
   for (const [path, label] of endpoints) {
@@ -214,7 +226,7 @@ async function main() {
   const detailResponse = await call(`/api/entries/${encodeURIComponent(representative.id)}`, 'entry_detail', { cookie });
   await expectStatus(detailResponse, 200, 'entry_detail');
   const detail = await bodyJson(detailResponse, 'entry_detail');
-  check(detail.id === representative.id && detail.transcript.length === representative.transcript.length && detail.moments.length === representative.moments.length, 'entry_detail:content_counts_match');
+  check(detail.id === representative.id && detail.transcript.length === defaultTranscript(representative).passages.length && detail.moments.length === representative.moments.length, 'entry_detail:content_counts_match');
   check(detail.recordings.length === representative.audio.length && detail.recordings.every(recording => recording.available === true), 'entry_detail:audio_available');
 
   // Verify per-request `/sessions` browse page and `/sessions/[id]` SSR pages, private headers, collision slugs, and 404 headers.
@@ -422,7 +434,8 @@ async function main() {
   }
   const origins = local ? ['archived_research', 'talkbank_ai_draft', 'local_ai_draft'] : [];
   for (const [index, origin] of origins.entries()) {
-    const entry = data.entries.find(value => value.origin === origin);
+    const entry = data.entries.find(value => defaultTranscript(value).transcriptOrigin === origin);
+    const entryTranscript = defaultTranscript(entry);
     const runSearch = async (body, label) => {
       const response = await call('/api/search', label, { method: 'POST', cookie, origin: base.origin, body });
       await expectStatus(response, 200, label);
@@ -432,12 +445,12 @@ async function main() {
     const guideMatch = titleResult.results.find(result => result.session.id === entry.id && result.matchedIn === 'guide');
     check(Boolean(guideMatch), `guide_search_${index}:found`);
     check(guideMatch.session.recordings.length === entry.audio.length && guideMatch.session.recordings.every(recording => recording.available === true), `guide_search_${index}:audio_available`);
-    const nonTranscript = [entry.title, entry.sourceName, entry.overview, ...entry.topics, ...entry.audio.map(audio => audio.name), ...entry.moments.flatMap(moment => [moment.title, moment.description])].join(' ').toLowerCase();
-    const word = entry.transcript.flatMap(passage => passage.text.match(/\b[a-zA-Z]{5,25}\b/g) || []).find(value => !nonTranscript.includes(value.toLowerCase()));
+    const nonTranscript = [entry.title, entryTranscript.sourceName, entry.overview, ...entry.topics, ...entry.audio.map(audio => audio.name), ...entry.moments.flatMap(moment => [moment.title, moment.description])].join(' ').toLowerCase();
+    const word = entryTranscript.passages.flatMap(passage => passage.text.match(/\b[a-zA-Z]{5,25}\b/g) || []).find(value => !nonTranscript.includes(value.toLowerCase()));
     check(Boolean(word), `transcript_search_${index}:distinct_query_available`);
-    const transcriptResult = await runSearch({ query: `${entry.sourceName} ${word}`, origin }, `transcript_search_${index}`);
+    const transcriptResult = await runSearch({ query: `${entryTranscript.sourceName} ${word}`, origin }, `transcript_search_${index}`);
     check(transcriptResult.results.some(result => result.session.id === entry.id && result.matchedIn === 'transcript'), `transcript_search_${index}:found`);
-    const filtered = await runSearch({ query: entry.sourceName, origin, topic: entry.topics[0] }, `filtered_search_${index}`);
+    const filtered = await runSearch({ query: entryTranscript.sourceName, origin, topic: entry.topics[0] }, `filtered_search_${index}`);
     check(filtered.total > 0 && filtered.results.every(result => result.session.origin === origin && result.session.topics.includes(entry.topics[0])), `filtered_search_${index}:filters_hold`);
   }
   if (local) {
@@ -458,9 +471,9 @@ async function main() {
       const match = /(?:^|\s)([a-zA-Z]{5,20})(?=\s|[.,!?;:]|$)/.exec(line);
       return match ? match[1] : null;
     };
-    const concordanceEntry = data.entries.find(value => value.origin === 'archived_research' && value.transcript.some(p => Boolean(standaloneWord(spokenFirstLine(p)))));
+    const concordanceEntry = data.entries.find(value => defaultTranscript(value).transcriptOrigin === 'archived_research' && defaultTranscript(value).passages.some(p => Boolean(standaloneWord(spokenFirstLine(p)))));
     check(Boolean(concordanceEntry), 'concordance_search:representative_available');
-    const concordanceWord = concordanceEntry.transcript
+    const concordanceWord = defaultTranscript(concordanceEntry).passages
       .map(p => standaloneWord(spokenFirstLine(p)))
       .find(Boolean);
     check(Boolean(concordanceWord), 'concordance_search:query_available');
@@ -495,7 +508,7 @@ async function main() {
   check(share.url === '/', 'share_link:ordinary_relative_url');
   check(new URL(share.url, base).origin === base.origin, 'share_link:actual_origin');
 
-  const sourceId = representative.sources[0].id;
+  const sourceId = representativeSources[0].id;
   const expectedAsset = data.assets[sourceId];
   check(Boolean(expectedAsset), 'download:manifest_asset_present');
   const redirectedSource = await call(`/api/assets/${encodeURIComponent(sourceId)}`, 'source_redirect', { cookie });

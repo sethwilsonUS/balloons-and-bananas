@@ -218,6 +218,14 @@ test('formatCanonicalPassageUrl builds clean canonical /sessions/<slug>#p<N> URL
 });
 
 test('SessionBody renders all 135 passages without a 100-passage cap or Show more button', () => {
+  const longTranscript = Array.from({ length: 135 }, (_, idx) => ({
+    speaker: idx % 2 === 0 ? 'Child (CHI, target child)' : 'Parent (FAT, father)',
+    text: idx === 134
+      ? 'synthetic final utterance with windmill lantern token'
+      : `synthetic utterance number ${idx + 1} for scroll responsiveness check`,
+    start: idx * 6,
+    end: idx * 6 + 5,
+  }));
   const longSession: Session = {
     id: 'fixture-long-reading',
     slug: '010901-long',
@@ -235,16 +243,21 @@ test('SessionBody renders all 135 passages without a 100-passage cap or Show mor
     sources: [],
     moments: [],
     limits: [],
-    transcript: Array.from({ length: 135 }, (_, idx) => ({
-      speaker: idx % 2 === 0 ? 'Child (CHI, target child)' : 'Parent (FAT, father)',
-      text: idx === 134
-        ? 'synthetic final utterance with windmill lantern token'
-        : `synthetic utterance number ${idx + 1} for scroll responsiveness check`,
-      start: idx * 6,
-      end: idx * 6 + 5,
-    })),
+    transcript: longTranscript,
     sourceSha256: '0'.repeat(64),
     association: 'Synthetic fixture',
+    transcripts: [{
+      id: 'archived-research',
+      transcriptOrigin: 'archived_research',
+      generation: null,
+      role: 'source',
+      sourceName: '010901-long.cha',
+      sources: [],
+      passages: longTranscript,
+      sourceSha256: '0'.repeat(64),
+    }],
+    defaultTranscriptId: 'archived-research',
+    originalTranscriptId: 'archived-research',
   };
 
   const html = renderToStaticMarkup(
@@ -264,6 +277,7 @@ test('SessionBody renders all 135 passages without a 100-passage cap or Show mor
 });
 
 test('SessionBody renders linked Unreviewed machine transcription provenance on AI drafts without section eyebrows', () => {
+  const aiTranscript = [{ text: 'synthetic utterance', start: 0, end: 2 }];
   const aiSession: Session = {
     id: 'fixture-ai-provenance',
     slug: '020604-local',
@@ -281,9 +295,21 @@ test('SessionBody renders linked Unreviewed machine transcription provenance on 
     sources: [],
     moments: [],
     limits: [],
-    transcript: [{ text: 'synthetic utterance', start: 0, end: 2 }],
+    transcript: aiTranscript,
     sourceSha256: '0'.repeat(64),
     association: 'Synthetic fixture',
+    transcripts: [{
+      id: 'v1',
+      transcriptOrigin: 'local_ai_draft',
+      generation: 'v1',
+      role: 'primary',
+      sourceName: '020604-local.json',
+      sources: [],
+      passages: aiTranscript,
+      sourceSha256: '0'.repeat(64),
+    }],
+    defaultTranscriptId: 'v1',
+    originalTranscriptId: 'v1',
   };
 
   const html = renderToStaticMarkup(React.createElement(SessionBody, { session: aiSession }));

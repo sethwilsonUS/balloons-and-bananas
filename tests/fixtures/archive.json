@@ -6,10 +6,8 @@
       "id": "fixture-010815-locomotive",
       "slug": "010815",
       "legacyId": "fixture-010815-locomotive",
-      "sourceName": "010815.cha",
       "title": "Blue locomotive and wooden bridge",
       "overview": "An invented play session assembling a wooden track, naming stations, and sending a blue locomotive across a cardboard bridge.",
-      "origin": "archived_research",
       "topics": [
         "Play and imagination",
         "Learning and questions",
@@ -33,20 +31,6 @@
         }
       ],
       "preferredAudioId": "fixture-audio-locomotive-mp3",
-      "sources": [
-        {
-          "id": "fixture-source-locomotive-cha",
-          "name": "010815-locomotive.cha",
-          "format": "cha",
-          "label": "Original CHAT transcript"
-        },
-        {
-          "id": "fixture-source-locomotive-txt",
-          "name": "010815-locomotive.txt",
-          "format": "txt",
-          "label": "Readable transcript copy"
-        }
-      ],
       "moments": [
         {
           "title": "Crossing the cardboard bridge",
@@ -67,50 +51,73 @@
         "Invented fixture session for automated browser and accessibility testing.",
         "Timestamps are synthetic and map onto a generated test tone."
       ],
-      "transcript": [
+      "association": "Invented archived research fixture paired with a synthetic MP3 recording.",
+      "inferredAge": null,
+      "transcripts": [
         {
-          "speaker": "Child (CHI, target child)",
-          "text": "blue [/] blue locomotive !",
-          "start": 0,
-          "end": 4
-        },
-        {
-          "speaker": "Parent (FAT, father)",
-          "text": "where does the locomotive go next ?",
-          "start": 4,
-          "end": 9
-        },
-        {
-          "speaker": "Child (CHI, target child)",
-          "text": "where [//] where is the bridge (.) papa ?\n  Note: pointing toward the cardboard arch",
-          "start": 9,
-          "end": 15
-        },
-        {
-          "speaker": "Parent (FAT, father)",
-          "text": "right here by the wooden station .",
-          "start": 15,
-          "end": 22
-        },
-        {
-          "speaker": "Child (CHI, target child)",
-          "text": "no , I want three lanterns over there .",
-          "start": null,
-          "end": null
+          "id": "archived-research",
+          "transcriptOrigin": "archived_research",
+          "generation": null,
+          "role": "source",
+          "sourceName": "010815.cha",
+          "sources": [
+            {
+              "id": "fixture-source-locomotive-cha",
+              "name": "010815-locomotive.cha",
+              "format": "cha",
+              "label": "Original CHAT transcript"
+            },
+            {
+              "id": "fixture-source-locomotive-txt",
+              "name": "010815-locomotive.txt",
+              "format": "txt",
+              "label": "Readable transcript copy"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Child (CHI, target child)",
+              "text": "blue [/] blue locomotive !",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "speaker": "Parent (FAT, father)",
+              "text": "where does the locomotive go next ?",
+              "start": 4,
+              "end": 9
+            },
+            {
+              "speaker": "Child (CHI, target child)",
+              "text": "where [//] where is the bridge (.) papa ?\n  Note: pointing toward the cardboard arch",
+              "start": 9,
+              "end": 15
+            },
+            {
+              "speaker": "Parent (FAT, father)",
+              "text": "right here by the wooden station .",
+              "start": 15,
+              "end": 22
+            },
+            {
+              "speaker": "Child (CHI, target child)",
+              "text": "no , I want three lanterns over there .",
+              "start": null,
+              "end": null
+            }
+          ],
+          "sourceSha256": "c03aed2c771e6c137def2ac3d021ac016820a72df023dad156a3f20288a50835"
         }
       ],
-      "sourceSha256": "c03aed2c771e6c137def2ac3d021ac016820a72df023dad156a3f20288a50835",
-      "association": "Invented archived research fixture paired with a synthetic MP3 recording.",
-      "inferredAge": null
+      "defaultTranscriptId": "archived-research",
+      "originalTranscriptId": "archived-research"
     },
     {
       "id": "fixture-020110-submarine",
       "slug": "020110-tb",
       "legacyId": "fixture-020110-submarine",
-      "sourceName": "020110-tb.cha",
       "title": "Yellow submarine in the courtyard",
       "overview": "An invented courtyard dialogue imagining a yellow submarine diving beneath garden stepping stones.",
-      "origin": "talkbank_ai_draft",
       "topics": [
         "Play and imagination",
         "Outings and nature",
@@ -145,14 +152,6 @@
         }
       ],
       "preferredAudioId": "fixture-audio-submarine-mp3",
-      "sources": [
-        {
-          "id": "fixture-source-submarine-cha",
-          "name": "020110-tb.cha",
-          "format": "cha",
-          "label": "TalkBank AI CHAT draft"
-        }
-      ],
       "moments": [
         {
           "title": "Submarine periscope check",
@@ -165,38 +164,55 @@
       "limits": [
         "Invented TalkBank AI draft fixture; machine-draft wording and timings are unverified."
       ],
-      "transcript": [
+      "association": "Invented TalkBank AI draft fixture with synthetic WAV original and MP3 listening copy.",
+      "inferredAge": null,
+      "transcripts": [
         {
-          "speaker": "Participant (PAR1)",
-          "text": "the yellow submarine [/] submarine dives under the stone .",
-          "start": 0,
-          "end": 5
-        },
-        {
-          "speaker": "Participant (PAR2)",
-          "text": "what can the periscope see from here ?",
-          "start": 5,
-          "end": 11
-        },
-        {
-          "speaker": "Participant (PAR1)",
-          "text": "paper boats (..) floating past the bench .",
-          "start": 11,
-          "end": 17
+          "id": "talkbank-ai",
+          "transcriptOrigin": "talkbank_ai_draft",
+          "generation": null,
+          "role": "source",
+          "sourceName": "020110-tb.cha",
+          "sources": [
+            {
+              "id": "fixture-source-submarine-cha",
+              "name": "020110-tb.cha",
+              "format": "cha",
+              "label": "TalkBank AI CHAT draft"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Participant (PAR1)",
+              "text": "the yellow submarine [/] submarine dives under the stone .",
+              "start": 0,
+              "end": 5
+            },
+            {
+              "speaker": "Participant (PAR2)",
+              "text": "what can the periscope see from here ?",
+              "start": 5,
+              "end": 11
+            },
+            {
+              "speaker": "Participant (PAR1)",
+              "text": "paper boats (..) floating past the bench .",
+              "start": 11,
+              "end": 17
+            }
+          ],
+          "sourceSha256": "ad78675019c5d29b2087c755a91d41dfb1ca28248a098ac1e91958565b35065b"
         }
       ],
-      "sourceSha256": "ad78675019c5d29b2087c755a91d41dfb1ca28248a098ac1e91958565b35065b",
-      "association": "Invented TalkBank AI draft fixture with synthetic WAV original and MP3 listening copy.",
-      "inferredAge": null
+      "defaultTranscriptId": "talkbank-ai",
+      "originalTranscriptId": "talkbank-ai"
     },
     {
       "id": "fixture-020604-lighthouse",
       "slug": "020604-local",
       "legacyId": "fixture-020604-lighthouse",
-      "sourceName": "020604-local.json",
       "title": "Paper lighthouse and harbor bells",
       "overview": "An invented local speech-recognition draft about folding a paper lighthouse and ringing tiny brass bells on the windowsill.",
-      "origin": "local_ai_draft",
       "topics": [
         "Music and stories",
         "Outings and nature",
@@ -216,14 +232,6 @@
         }
       ],
       "preferredAudioId": "fixture-audio-lighthouse-mp3",
-      "sources": [
-        {
-          "id": "fixture-source-lighthouse-json",
-          "name": "020604-local.json",
-          "format": "json",
-          "label": "Local AI transcript JSON"
-        }
-      ],
       "moments": [
         {
           "title": "Harbor bell chorus",
@@ -244,35 +252,147 @@
         "Invented local AI draft fixture; speaker labels are omitted and wording is unverified.",
         "Invented local AI draft fixture; displayed age is inferred from the filename stem and calendar dates are never inferred."
       ],
-      "transcript": [
+      "association": "Invented local AI draft fixture paired with a synthetic MP3 recording.",
+      "inferredAge": "2;06.04",
+      "transcripts": [
         {
-          "text": "Ring the harbor bell once for the morning ferry.",
-          "start": 0,
-          "end": 4
-        },
-        {
-          "text": "The paper lighthouse shines over the windowsill harbor.",
-          "start": 4,
-          "end": 10
-        },
-        {
-          "text": "Can the blue locomotive meet the ferry at the pier?",
-          "start": 10,
-          "end": 16
+          "id": "v1",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v1",
+          "role": "primary",
+          "sourceName": "020604-local.json",
+          "sources": [
+            {
+              "id": "fixture-source-lighthouse-json",
+              "name": "020604-local.json",
+              "format": "json",
+              "label": "Local AI transcript JSON"
+            }
+          ],
+          "passages": [
+            {
+              "text": "Ring the harbor bell once for the morning ferry.",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "text": "The paper lighthouse shines over the windowsill harbor.",
+              "start": 4,
+              "end": 10
+            },
+            {
+              "text": "Can the blue locomotive meet the ferry at the pier?",
+              "start": 10,
+              "end": 16
+            }
+          ],
+          "sourceSha256": "8ab500008d0c1829c0309b8d0bd4e34972bfb8ac31197561802c44df313650a4"
         }
       ],
-      "sourceSha256": "8ab500008d0c1829c0309b8d0bd4e34972bfb8ac31197561802c44df313650a4",
-      "association": "Invented local AI draft fixture paired with a synthetic MP3 recording.",
-      "inferredAge": "2;06.04"
+      "defaultTranscriptId": "v1",
+      "originalTranscriptId": "v1"
+    },
+    {
+      "id": "fixture-020912-pinwheel",
+      "slug": "020912-pinwheel",
+      "legacyId": "fixture-020912-pinwheel",
+      "title": "Paper pinwheel on the balcony",
+      "overview": "An invented two-transcript session watching a paper pinwheel spin in the afternoon breeze on the balcony.",
+      "topics": [
+        "Outings and nature",
+        "Help and independence"
+      ],
+      "dates": [],
+      "ages": [],
+      "audio": [],
+      "preferredAudioId": null,
+      "moments": [
+        {
+          "title": "Pinwheel catches the breeze",
+          "description": "Testing how fast the paper pinwheel turns near the balcony railing.",
+          "start": 0,
+          "end": 9,
+          "locator": "Source JSON segments 0–1 (zero-based)"
+        }
+      ],
+      "limits": [
+        "Invented two-transcript fixture session exercising ADR 0006 multi-transcript storage.",
+        "Invented local AI draft fixture; displayed age is inferred from the filename stem and calendar dates are never inferred."
+      ],
+      "association": "Invented two-transcript fixture pairing a v1 draft (original) with a v2 primary draft (default).",
+      "inferredAge": "2;09.12",
+      "transcripts": [
+        {
+          "id": "v1",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v1",
+          "role": "primary",
+          "sourceName": "020912-v1.json",
+          "sources": [
+            {
+              "id": "fixture-source-pinwheel-v1-json",
+              "name": "020912-v1.json",
+              "format": "json",
+              "label": "Local AI transcript JSON (v1)"
+            }
+          ],
+          "passages": [
+            {
+              "text": "Spin the paper pinwheel on the porch railing.",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "text": "A gentle breeze turns the bright pinwheel blades.",
+              "start": 4,
+              "end": 9
+            }
+          ],
+          "sourceSha256": "8c49325903921d3f58556de9ee524dede3159add6e70282de9a7230526d11eab"
+        },
+        {
+          "id": "v2-primary",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v2",
+          "role": "primary",
+          "sourceName": "020912-v2.txt",
+          "sources": [
+            {
+              "id": "fixture-source-pinwheel-v2-txt",
+              "name": "020912-v2.txt",
+              "format": "txt",
+              "label": "Collection AI transcript text (v2)"
+            }
+          ],
+          "passages": [
+            {
+              "text": "Spin the paper pinwheel on the porch railing.",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "text": "A brisk breeze spins the painted pinwheel faster now.",
+              "start": 4,
+              "end": 9
+            },
+            {
+              "text": "Watch the silver ribbon flutter beside the pinwheel!",
+              "start": 9,
+              "end": 14
+            }
+          ],
+          "sourceSha256": "19eefafa78945737d98343b13cd74e0f85b21656433c1f9fa9f57f6b801869e1"
+        }
+      ],
+      "defaultTranscriptId": "v2-primary",
+      "originalTranscriptId": "v1"
     },
     {
       "id": "fixture-011103-observatory",
       "slug": "011103",
       "legacyId": "fixture-011103-observatory",
-      "sourceName": "011103.cha",
       "title": "Cardboard observatory without audio",
       "overview": "An invented archived research transcript with no associated audio file, describing paper constellations taped to a reading lamp.",
-      "origin": "archived_research",
       "topics": [
         "Learning and questions",
         "Vision and access"
@@ -283,14 +403,6 @@
       "ages": [],
       "audio": [],
       "preferredAudioId": null,
-      "sources": [
-        {
-          "id": "fixture-source-observatory-cha",
-          "name": "011103.cha",
-          "format": "cha",
-          "label": "Original CHAT transcript"
-        }
-      ],
       "moments": [
         {
           "title": "Naming the paper stars",
@@ -303,29 +415,48 @@
       "limits": [
         "No audio file has a confirmed association with this invented fixture session."
       ],
-      "transcript": [
+      "association": "Invented archived research fixture with transcript only and no associated audio.",
+      "inferredAge": null,
+      "transcripts": [
         {
-          "speaker": "Child (CHI, target child)",
-          "text": "that is my paper telescope .",
-          "start": null,
-          "end": null
-        },
-        {
-          "speaker": "Parent (FAT, father)",
-          "text": "what constellations can you point to tonight ?",
-          "start": null,
-          "end": null
-        },
-        {
-          "speaker": "Child (CHI, target child)",
-          "text": "the bright [/] bright compass star (.) right here .",
-          "start": null,
-          "end": null
+          "id": "archived-research",
+          "transcriptOrigin": "archived_research",
+          "generation": null,
+          "role": "source",
+          "sourceName": "011103.cha",
+          "sources": [
+            {
+              "id": "fixture-source-observatory-cha",
+              "name": "011103.cha",
+              "format": "cha",
+              "label": "Original CHAT transcript"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Child (CHI, target child)",
+              "text": "that is my paper telescope .",
+              "start": null,
+              "end": null
+            },
+            {
+              "speaker": "Parent (FAT, father)",
+              "text": "what constellations can you point to tonight ?",
+              "start": null,
+              "end": null
+            },
+            {
+              "speaker": "Child (CHI, target child)",
+              "text": "the bright [/] bright compass star (.) right here .",
+              "start": null,
+              "end": null
+            }
+          ],
+          "sourceSha256": "180d8b496ba8643ed19acc65f84e51029f3bd8902f9313c200ab6e73f956b1a5"
         }
       ],
-      "sourceSha256": "180d8b496ba8643ed19acc65f84e51029f3bd8902f9313c200ab6e73f956b1a5",
-      "association": "Invented archived research fixture with transcript only and no associated audio.",
-      "inferredAge": null
+      "defaultTranscriptId": "archived-research",
+      "originalTranscriptId": "archived-research"
     }
   ],
   "documents": [
@@ -446,6 +577,20 @@
       "contentType": "application/json",
       "bytes": 488,
       "sha256": "8ab500008d0c1829c0309b8d0bd4e34972bfb8ac31197561802c44df313650a4"
+    },
+    "fixture-source-pinwheel-v1-json": {
+      "pathname": "archive/v1/files/020912-v1.json",
+      "name": "020912-v1.json",
+      "contentType": "application/json",
+      "bytes": 374,
+      "sha256": "8c49325903921d3f58556de9ee524dede3159add6e70282de9a7230526d11eab"
+    },
+    "fixture-source-pinwheel-v2-txt": {
+      "pathname": "archive/v1/files/020912-v2.txt",
+      "name": "020912-v2.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 245,
+      "sha256": "19eefafa78945737d98343b13cd74e0f85b21656433c1f9fa9f57f6b801869e1"
     },
     "fixture-source-observatory-cha": {
       "pathname": "archive/v1/files/011103.cha",

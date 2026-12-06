@@ -250,7 +250,7 @@ test('transcript timestamps are plain text, nothing in the transcript seeks or p
 });
 
 test('previous and next session links step through canonical age order with session IDs and labelled ages', async ({ page }) => {
-  // Canonical fixture order: 010815 (1;08.15) -> 020110-tb (2;01.10) -> 020604-local (2;06.04 inferred) -> 011103 (unaged)
+  // Canonical fixture order: 010815 (1;08.15) -> 020110-tb (2;01.10) -> 020604-local (2;06.04 inferred) -> 020912-pinwheel (2;09.12 inferred) -> 011103 (unaged)
   await page.goto('/sessions/010815');
   const nav1 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
   await expect(nav1.locator('.session-step-prev')).toHaveCount(0);
@@ -286,18 +286,28 @@ test('previous and next session links step through canonical age order with sess
   const nav3 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
   await expect(nav3.locator('.session-step-prev')).toHaveAttribute('href', '/sessions/020110-tb');
   const next3 = nav3.locator('.session-step-next');
-  await expect(next3).toHaveAttribute('href', '/sessions/011103');
-  await expect(next3).toContainText('011103');
-  await expect(next3).toContainText('age not recorded');
+  await expect(next3).toHaveAttribute('href', '/sessions/020912-pinwheel');
+  await expect(next3).toContainText('020912-pinwheel');
 
   await next3.click();
-  await expect(page).toHaveURL(/\/sessions\/011103$/);
+  await expect(page).toHaveURL(/\/sessions\/020912-pinwheel$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Paper pinwheel on the balcony' })).toBeVisible();
+  await expect(page.locator('#transcript')).toContainText('silver ribbon flutter beside the pinwheel');
   const nav4 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
-  const prev4 = nav4.locator('.session-step-prev');
-  await expect(prev4).toHaveAttribute('href', '/sessions/020604-local');
-  await expect(prev4).toContainText('020604-local');
-  await expect(prev4.locator('em')).toHaveText('inferred from filename');
-  await expect(nav4.locator('.session-step-next')).toHaveCount(0);
+  await expect(nav4.locator('.session-step-prev')).toHaveAttribute('href', '/sessions/020604-local');
+  const next4 = nav4.locator('.session-step-next');
+  await expect(next4).toHaveAttribute('href', '/sessions/011103');
+  await expect(next4).toContainText('011103');
+  await expect(next4).toContainText('age not recorded');
+
+  await next4.click();
+  await expect(page).toHaveURL(/\/sessions\/011103$/);
+  const nav5 = page.getByRole('navigation', { name: 'Adjacent sessions in age order' });
+  const prev5 = nav5.locator('.session-step-prev');
+  await expect(prev5).toHaveAttribute('href', '/sessions/020912-pinwheel');
+  await expect(prev5).toContainText('020912-pinwheel');
+  await expect(prev5.locator('em')).toHaveText('inferred from filename');
+  await expect(nav5.locator('.session-step-next')).toHaveCount(0);
 });
 
 test('sticky In this session nav keeps targets uncovered, resolves safe Back to results URLs, respects reduced motion, reflows at 320px, and passes axe across themes', async ({ page, request, baseURL }) => {

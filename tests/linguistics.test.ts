@@ -5,7 +5,45 @@ import { makeLinguisticSearch, utteranceText } from '../src/lib/linguistic-searc
 import type { Passage, Session } from '../src/lib/types';
 
 function mockSession(id: string, transcript: Passage[], changes: Partial<Session> = {}): Session {
-  return { id, slug: id, legacyId: id, sourceName: `${id}.txt`, title: 'A session', overview: 'An AI-written guide.', origin: 'archived_research', topics: [], dates: [], ages: [], inferredAge: null, recordings: [], preferredRecordingId: null, sources: [], moments: [], limits: [], transcript, sourceSha256: '', association: '', ...changes };
+  const origin = changes.origin ?? 'archived_research';
+  const sourceName = changes.sourceName ?? `${id}.txt`;
+  const sources = changes.sources ?? [];
+  const sourceSha256 = changes.sourceSha256 ?? '';
+  const transcriptId = origin === 'archived_research' ? 'archived-research' : origin === 'talkbank_ai_draft' ? 'talkbank-ai' : 'v1';
+  return {
+    id,
+    slug: id,
+    legacyId: id,
+    sourceName,
+    title: 'A session',
+    overview: 'An AI-written guide.',
+    origin,
+    topics: [],
+    dates: [],
+    ages: [],
+    inferredAge: null,
+    recordings: [],
+    preferredRecordingId: null,
+    sources,
+    moments: [],
+    limits: [],
+    transcript,
+    sourceSha256,
+    association: '',
+    transcripts: [{
+      id: transcriptId,
+      transcriptOrigin: origin,
+      generation: origin === 'local_ai_draft' ? 'v1' : null,
+      role: origin === 'local_ai_draft' ? 'primary' : 'source',
+      sourceName,
+      sources,
+      passages: transcript,
+      sourceSha256,
+    }],
+    defaultTranscriptId: transcriptId,
+    originalTranscriptId: transcriptId,
+    ...changes,
+  };
 }
 const child = (text: string, changes: Partial<Passage> = {}): Passage => ({ text, speaker: 'Seth (CHI, target child)', ...changes });
 
