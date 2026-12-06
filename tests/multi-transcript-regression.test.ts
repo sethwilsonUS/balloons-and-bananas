@@ -14,7 +14,43 @@ import { makeConcordance } from '../src/lib/concordance';
 import { summarizeArchiveForAbout } from '../src/lib/research';
 import { makeSearch } from '../src/lib/search';
 import { getDefaultTranscript, getOriginalTranscript } from '../src/lib/sessions';
-import type { Session } from '../src/lib/types';
+import type { ConcordanceRequest, SearchRequest, Session } from '../src/lib/types';
+
+function parseJsonUnknown(text: string): unknown {
+  return JSON.parse(text);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readFixturePayload(raw: unknown): {
+  version: number;
+  generatedAt: string;
+  entries: Array<Record<string, unknown>>;
+  documents: unknown[];
+  assets: Record<string, unknown>;
+} {
+  if (!isRecord(raw)) {
+    throw new Error('Expected archive fixture root object');
+  }
+  if (typeof raw.version !== 'number' || typeof raw.generatedAt !== 'string') {
+    throw new Error('Expected archive fixture version and generatedAt');
+  }
+  if (!Array.isArray(raw.entries) || !raw.entries.every(isRecord)) {
+    throw new Error('Expected archive fixture entries array of objects');
+  }
+  if (!Array.isArray(raw.documents) || !isRecord(raw.assets)) {
+    throw new Error('Expected archive fixture documents array and assets object');
+  }
+  return {
+    version: raw.version,
+    generatedAt: raw.generatedAt,
+    entries: raw.entries,
+    documents: raw.documents,
+    assets: raw.assets,
+  };
+}
 
 const ACCESS_DATE = '2026-12-05';
 const ORIGIN = 'https://thesethtapes.example';
@@ -74,15 +110,9 @@ function toLegacySingleTranscriptEntry(entry: Record<string, unknown>): Record<s
 }
 
 test('single-transcript sessions produce identical rendered pages, search results, concordance, and citations before and after ADR 0006', async () => {
-  const rawFixture = JSON.parse(
-    await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8'),
-  ) as {
-    version: number;
-    generatedAt: string;
-    entries: Array<Record<string, unknown>>;
-    documents: unknown[];
-    assets: Record<string, unknown>;
-  };
+  const rawFixture = readFixturePayload(
+    parseJsonUnknown(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')),
+  );
 
   const singleEntriesAfter = rawFixture.entries.filter(
     entry => Array.isArray(entry.transcripts) && entry.transcripts.length === 1,
@@ -168,20 +198,21 @@ test('single-transcript sessions produce identical rendered pages, search result
   // 3. Search results across browse, text queries, filters, and linguistic markers are identical.
   const searchBefore = makeSearch(beforeData);
   const searchAfter = makeSearch(afterData);
-  for (const request of [
+  const searchRequests: SearchRequest[] = [
     {},
-    { sort: 'age-desc' as const },
+    { sort: 'age-desc' },
     { query: 'locomotive' },
     { query: 'submarine' },
     { query: 'pier' },
     { query: 'wooden track' },
-    { origin: 'archived_research' as const },
-    { origin: 'local_ai_draft' as const },
+    { origin: 'archived_research' },
+    { origin: 'local_ai_draft' },
     { topic: 'Play and imagination' },
-    { marker: 'repetition' as const, speaker: 'child' as const },
-    { marker: 'repetition' as const, speaker: 'any' as const },
+    { marker: 'repetition', speaker: 'child' },
+    { marker: 'repetition', speaker: 'any' },
     { ageMin: 18, ageMax: 32 },
-  ]) {
+  ];
+  for (const request of searchRequests) {
     assert.deepEqual(
       searchAfter(request),
       searchBefore(request),
@@ -192,12 +223,13 @@ test('single-transcript sessions produce identical rendered pages, search result
   // 4. Concordance results are identical.
   const concordanceBefore = makeConcordance(beforeData);
   const concordanceAfter = makeConcordance(afterData);
-  for (const request of [
+  const concordanceRequests: ConcordanceRequest[] = [
     { query: 'locomotive' },
-    { query: 'locomotive', origin: 'archived_research' as const },
+    { query: 'locomotive', origin: 'archived_research' },
     { query: 'submarine' },
     { query: 'compass star' },
-  ]) {
+  ];
+  for (const request of concordanceRequests) {
     assert.deepEqual(
       concordanceAfter(request),
       concordanceBefore(request),
@@ -207,7 +239,7 @@ test('single-transcript sessions produce identical rendered pages, search result
 });
 
 test('two-transcript fixture session renders and searches cleanly on its default transcript', async () => {
-  const raw = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const raw = parseJsonUnknown(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8'));
   const data = parseStoredArchiveData(raw);
   const multi = data.sessions.find(session => session.id === 'fixture-020912-pinwheel');
   assert.ok(multi);

@@ -180,36 +180,6 @@ def session_slug(source_name: str) -> str:
     return slug
 
 
-def resolve_session_slugs(units: list[dict]) -> dict[str, str]:
-    """Map each unit_id to its unique session slug; fail hard on cross-session collisions.
-
-    Multiple transcripts belonging to one session (sharing ``session_id``)
-    retain that session's slug and do not collide with one another, while two
-    distinct sessions resolving to the same slug still fail hard.
-    """
-    slugs_by_unit: dict[str, str] = {}
-    slugs_by_session: dict[str, str] = {}
-    seen_slugs: dict[str, str] = {}
-    for unit in units:
-        unit_id = unit['unit_id']
-        session_id = unit.get('session_id') or None
-        if session_id is not None and session_id in slugs_by_session:
-            slugs_by_unit[unit_id] = slugs_by_session[session_id]
-            continue
-        source_name = unit['canonical_source']
-        slug = session_slug(source_name)
-        if slug in seen_slugs:
-            raise SystemExit(
-                f'Session slug collision for {slug!r}: '
-                f'{seen_slugs[slug]} conflicts with {source_name} ({session_id or unit_id})'
-            )
-        seen_slugs[slug] = f'{source_name} ({session_id or unit_id})'
-        if session_id is not None:
-            slugs_by_session[session_id] = slug
-        slugs_by_unit[unit_id] = slug
-    return slugs_by_unit
-
-
 def group_source_units_by_session(units: list[dict]) -> list[tuple[str, list[dict]]]:
     """Group source units by ``session_id`` (preserving order); ungrouped units stay singletons."""
     groups: dict[str, list[dict]] = {}
@@ -222,6 +192,36 @@ def group_source_units_by_session(units: list[dict]) -> list[tuple[str, list[dic
             order.append(key)
         groups[key].append(unit)
     return [(key, groups[key]) for key in order]
+
+
+def resolve_session_slugs(units: list[dict]) -> dict[str, str]:
+    """Map each unit_id to its unique session slug; fail hard on cross-session collisions.
+
+    Multiple transcripts belonging to one session (sharing ``session_id``)
+    derive their shared slug from the session's original transcript regardless
+    of input order and do not collide with one another, while two distinct
+    sessions resolving to the same slug still fail hard.
+    """
+    slugs_by_unit: dict[str, str] = {}
+    seen_slugs: dict[str, str] = {}
+    for _group_key, group_units in group_source_units_by_session(units):
+        original_units = [u for u in group_units if u.get('is_original')]
+        if len(original_units) > 1:
+            session_label = group_units[0].get('session_id') or group_units[0]['unit_id']
+            raise SystemExit(f'Session {session_label} marks multiple transcripts as original')
+        original_unit = original_units[0] if original_units else group_units[0]
+        source_name = original_unit['canonical_source']
+        slug = session_slug(source_name)
+        session_label = original_unit.get('session_id') or original_unit['unit_id']
+        if slug in seen_slugs:
+            raise SystemExit(
+                f'Session slug collision for {slug!r}: '
+                f'{seen_slugs[slug]} conflicts with {source_name} ({session_label})'
+            )
+        seen_slugs[slug] = f'{source_name} ({session_label})'
+        for unit in group_units:
+            slugs_by_unit[unit['unit_id']] = slug
+    return slugs_by_unit
 
 
 def _generation_sort_key(generation: str | None) -> tuple[int, str]:

@@ -370,6 +370,53 @@ class MultiTranscriptImporterTests(unittest.TestCase):
         self.assertEqual(entries[0]['originalTranscriptId'], 'v1')
         self.assertEqual(entries[0]['defaultTranscriptId'], 'v2-primary')
 
+    def test_session_slug_always_derives_from_original_unit_even_when_newer_transcript_appears_first(self) -> None:
+        units = [
+            {'session_id': 'local-020604', 'unit_id': 'local/020604/v2', 'canonical_source': 'transcripts-v2/020604-v2.cha'},
+            {'session_id': 'local-020604', 'unit_id': 'local/020604/v1', 'canonical_source': 'transcripts-ai/020604.json', 'is_original': True},
+        ]
+        slugs = IMPORTER.resolve_session_slugs(units)
+        self.assertEqual(slugs['local/020604/v2'], '020604')
+        self.assertEqual(slugs['local/020604/v1'], '020604')
+
+        v1 = IMPORTER.build_session_transcript(
+            'local_ai_draft',
+            source_name='transcripts-ai/020604.json',
+            sources=[],
+            passages=[{'text': 'v1 draft'}],
+            source_sha256='1' * 64,
+        )
+        v2 = IMPORTER.build_session_transcript(
+            'local_ai_draft',
+            transcript_id='v2-primary',
+            generation='v2',
+            role='primary',
+            source_name='transcripts-v2/020604-v2.cha',
+            sources=[],
+            passages=[{'text': 'v2 primary'}],
+            source_sha256='2' * 64,
+        )
+        base = {
+            'id': 'local-020604', 'slug': slugs['local/020604/v2'], 'legacyId': 'local-020604',
+            'title': 'Synthetic', 'overview': 'Overview', 'topics': [], 'dates': [], 'ages': [],
+            'inferredAge': '2;06.04', 'audio': [], 'preferredAudioId': None,
+            'moments': [], 'limits': [], 'association': 'Synthetic',
+        }
+        entries = IMPORTER.assemble_session_entries([
+            (units[0], {**base, 'slug': slugs['local/020604/v2']}, v2),
+            (units[1], {**base, 'slug': slugs['local/020604/v1']}, v1),
+        ])
+        self.assertEqual(entries[0]['slug'], '020604')
+        self.assertEqual(entries[0]['originalTranscriptId'], 'v1')
+        self.assertEqual(entries[0]['defaultTranscriptId'], 'v2-primary')
+
+        with self.assertRaises(SystemExit) as ctx_multi:
+            IMPORTER.resolve_session_slugs([
+                {'session_id': 'dup-orig', 'unit_id': 'u1', 'canonical_source': 'transcripts-ai/020604.json', 'is_original': True},
+                {'session_id': 'dup-orig', 'unit_id': 'u2', 'canonical_source': 'transcripts-v2/020604-v2.cha', 'is_original': True},
+            ])
+        self.assertIn('multiple transcripts as original', str(ctx_multi.exception))
+
     def test_validate_session_transcripts_enforces_pointers_roles_generations_and_unique_ids(self) -> None:
         archived = IMPORTER.build_session_transcript(
             'archived_research',
