@@ -1,0 +1,24 @@
+@UTF8
+@Begin
+@Languages:	eng
+@Participants:	AIC Child_AI Target_Child , AIF Father_AI Father , AIO Other_AI Participant , AIU Unknown_AI Unidentified
+@ID:	eng|sethlang-v2|AIC|1;05.14||||Target_Child|||
+@ID:	eng|sethlang-v2|AIF|||||Father|||
+@ID:	eng|sethlang-v2|AIO|||||Participant|||
+@ID:	eng|sethlang-v2|AIU|||||Unidentified|||
+@Media:	010514, audio
+@Comment:	Transcript origin: collection AI draft
+@Comment:	Generation: v2
+@Comment:	Transcript role: primary
+@Comment:	Model: openai/whisper-large-v3 @ synthetic-rev-001
+@Comment:	Model mode: adapter (synthetic-lora-v2)
+@Comment:	Settings hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+@Comment:	Run commit: 0000000
+@Comment:	Status: unreviewed evaluated AI draft (ADR 0004)
+@Comment:	Source recording: audio/0wav/010514.wav (stem 010514)
+@Comment:	Age range: inferred age 1;05.14 inside measured age range <= 2;01.03
+@Comment:	AI speaker codes (AIC/AIF/AIO/AIU) are AI-assigned and never source codes (ADR 0009).
+*AIC:	hold the crimson kite@c twine ! 0_4000
+*AIF:	watch the paper kite soar above the clover lawn . 4000_9000
+*AIU:	xxx gust near the willow . 9000_12000
+@End

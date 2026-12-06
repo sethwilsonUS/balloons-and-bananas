@@ -31,11 +31,11 @@ test('overview loads, theme toggle switches light/dark/system themes, and axe is
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1, name: /the seth tapes/i })).toBeVisible();
-  await expect(page.locator('.source-key')).toContainText('5 sessions');
+  await expect(page.locator('.source-key')).toContainText('7 sessions');
   await expect(page.locator('.source-key')).toContainText('3 original recordings');
-  await expect(page.locator('.source-key')).toContainText('2 archived research');
+  await expect(page.locator('.source-key')).toContainText('3 archived research');
   await expect(page.locator('.source-key')).toContainText('1 TalkBank AI draft');
-  await expect(page.locator('.source-key')).toContainText('2 local AI drafts');
+  await expect(page.locator('.source-key')).toContainText('3 local AI drafts');
   await expect(page.getByRole('link', { name: /Browse by age/i })).toHaveAttribute('href', '/sessions');
   await expect(page.locator('.source-key').getByRole('link', { name: /About sources, methods, and privacy/i })).toHaveAttribute('href', '/about');
 

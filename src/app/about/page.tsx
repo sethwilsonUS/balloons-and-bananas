@@ -55,6 +55,7 @@ export default async function AboutPage() {
               <p id="about-toc-heading" className="reading-sidebar-heading">On this page</p>
               <ul className="reading-toc-list">
                 <li className="reading-toc-item"><a href="#transcript-origins">Transcript origins</a></li>
+                <li className="reading-toc-item"><a href="#generations-and-evaluation">Generations, gates &amp; cloud staging</a></li>
                 <li className="reading-toc-item"><a href="#ai-guides">AI-written guides</a></li>
                 <li className="reading-toc-item"><a href="#inferred-ages">Inferred ages and dates</a></li>
                 <li className="reading-toc-item"><a href="#timestamps">Approximate timestamps</a></li>
@@ -111,7 +112,7 @@ export default async function AboutPage() {
               </div>
               {' '}
               <div className="catalog-record-row">
-                <dt>Local AI drafts</dt>
+                <dt>Collection AI drafts</dt>
                 {' '}
                 <dd className="about-origin-detail">
                   <span className="origin-badge local_ai_draft">
@@ -119,7 +120,7 @@ export default async function AboutPage() {
                   </span>
                   {' '}
                   <p>
-                    Unreviewed machine speech-recognition drafts generated locally with Whisper for this collection so recordings without archived transcripts can still be searched and browsed. Words, speakers, and timing remain unverified.
+                    Unreviewed machine speech-recognition drafts created for this collection across numbered generations. Generation v1 drafts were generated locally on a Mac without speaker attribution; generation v2 drafts add evaluated AI transcription and AI speaker labels. Words, speakers, and timing remain unreviewed.
                   </p>
                 </dd>
               </div>
@@ -127,6 +128,33 @@ export default async function AboutPage() {
             <p>
               For deeper archival notes on annotation layers, recording coverage, and associated scholarship, browse <a href="/research">Research &amp; context</a>.
             </p>
+          </section>
+
+          <section className="about-section" aria-labelledby="generations-and-evaluation">
+            <h2 id="generations-and-evaluation">Generations, gates, measured age range, and cloud staging</h2>
+            <ul>
+              <li>
+                <strong>Generation v1 (generated locally):</strong> Whisper speech-recognition drafts generated locally on a Mac, with no speaker attribution. Existing v1 provenance wording and files stay unchanged.
+              </li>
+              <li>
+                <strong>Generation v2 (evaluated AI):</strong> Evaluated AI transcripts produced by the selected ASR model with minimal CHAT spoken forms (<code>xxx</code> for unintelligible speech, <code>@c</code> for child invented forms, and no analysis tiers such as <code>%mor</code>, <code>%gra</code>, or <code>%xpho</code>) and AI speaker labels (<code>Child · AI label</code>, <code>Father · AI label</code>, <code>Other speaker · AI label</code>, and <code>Unknown speaker</code> as an attribution abstention). Exact model identifiers, revisions, and adapters appear per transcript, and AI speaker labels never reuse archive participant codes (<code>CHI</code>, <code>FAT</code>, <code>PAR0</code>–<code>PAR8</code>).
+              </li>
+              <li>
+                <strong>Ship gates &amp; evaluated status:</strong> Before a generation-v2 primary transcript becomes a session’s default, candidates are scored on a day-level split (32 train, 7 tune, and 8 locked test days opened once per final candidate) against beat-baseline, do-no-harm, and &ge;95% Child/Father precision gates. Every v2 output stays an unreviewed evaluated AI draft and is never labelled reviewed, verified, or research-grade.
+              </li>
+              <li>
+                <strong>Measured age range (1;03.27–2;01.03):</strong> Accuracy is measured only against held-out archived research transcripts spanning source ages <code>1;03.27–2;01.03</code>. Inside that range, the fine-tuned model produces the primary v2 transcript and published accuracy figures include 95% confidence intervals. Outside that range, every session discloses <em>“accuracy not measured at this age”</em> and uses the base model as primary (with the caveat that the base model cannot emit <code>xxx</code> or <code>@c</code>, so the absence of <code>xxx</code> never implies the speech was intelligible).
+              </li>
+              <li>
+                <strong>Comparison transcripts &amp; model agreement:</strong> On sessions outside the measured age range (and alongside TalkBank AI drafts), the alternate model runs as a <strong>comparison transcript</strong> (never default) and per-session <strong>model agreement</strong> is published. Model agreement measures consistency between independent AI transcripts and is never evidence of accuracy.
+              </li>
+              <li>
+                <strong>Evaluation exhibits:</strong> On locked-test-day archived research sessions, generation-v2 <strong>evaluation transcripts</strong> are published beside the archived research transcript as labelled evaluation exhibits and are never the session’s default.
+              </li>
+              <li>
+                <strong>Temporary cloud staging:</strong> Generation-v2 training and GPU inference run on Google Colab GPUs using one temporary, SHA-256-verified Google Drive staging copy holding only the needed recordings and archived CHAT text. No app credentials, Vercel/Blob tokens, or privacy configuration ever enter Colab, and the staging copy is deleted when v2 ships. Separately, the source library’s text and tools (never audio) are backed up as Git bundle snapshots in Google Drive.
+              </li>
+            </ul>
           </section>
 
           <section className="about-section" aria-labelledby="ai-guides">

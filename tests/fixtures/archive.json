@@ -368,20 +368,42 @@
             {
               "text": "Spin the paper pinwheel on the porch railing.",
               "start": 0,
-              "end": 4
+              "end": 4,
+              "speaker": "Child · AI label",
+              "speakerKind": "ai"
             },
             {
               "text": "A brisk breeze spins the painted pinwheel faster now.",
               "start": 4,
-              "end": 9
+              "end": 9,
+              "speaker": "Father · AI label",
+              "speakerKind": "ai"
             },
             {
               "text": "Watch the silver ribbon flutter beside the pinwheel!",
               "start": 9,
-              "end": 14
+              "end": 14,
+              "speaker": "Unknown speaker",
+              "speakerKind": "ai"
             }
           ],
-          "sourceSha256": "19eefafa78945737d98343b13cd74e0f85b21656433c1f9fa9f57f6b801869e1"
+          "sourceSha256": "19eefafa78945737d98343b13cd74e0f85b21656433c1f9fa9f57f6b801869e1",
+          "v2": {
+            "reviewStatus": "unreviewed_evaluated_ai",
+            "modelKind": "base",
+            "hfRepo": "openai/whisper-large-v3",
+            "modelRevision": "synthetic-rev-001",
+            "adapterRevision": null,
+            "inferredAge": "2;09.12",
+            "insideMeasuredAgeRange": false,
+            "measuredAgeMin": "1;03.27",
+            "measuredAgeMax": "2;01.03",
+            "ageRangeDisclosure": "Outside measured age range (1;03.27–2;01.03); accuracy not measured at this age.",
+            "baseModelXxxCaveat": "This transcript was produced by the base model, which cannot emit unintelligible-speech markers (xxx) or child invented-form markers (@c). The absence of xxx never implies that the speech was intelligible.",
+            "accuracy": null,
+            "modelAgreement": null,
+            "evaluationExhibit": null
+          }
         }
       ],
       "defaultTranscriptId": "v2-primary",
@@ -457,6 +479,489 @@
       ],
       "defaultTranscriptId": "archived-research",
       "originalTranscriptId": "archived-research"
+    },
+    {
+      "id": "fixture-010922-carousel",
+      "slug": "010922",
+      "legacyId": "fixture-010922-carousel",
+      "title": "Tin carousel and painted horses",
+      "overview": "An invented locked-test-day archived research session winding a tin carousel and counting painted horses beside a reading lamp.",
+      "topics": [
+        "Play and imagination",
+        "Learning and questions"
+      ],
+      "dates": [
+        "1983-02-22"
+      ],
+      "ages": [
+        "1;09.22"
+      ],
+      "audio": [],
+      "preferredAudioId": null,
+      "moments": [
+        {
+          "title": "Counting the painted horses",
+          "description": "Winding the tin carousel and counting each painted horse on the brass ring.",
+          "start": 0,
+          "end": 7,
+          "locator": "Source CHAT lines 6–7"
+        }
+      ],
+      "limits": [
+        "Invented locked-test fixture session pairing an archived research default with a generation-v2 evaluation exhibit."
+      ],
+      "association": "Invented locked-test archived research fixture with a generation-v2 evaluation exhibit.",
+      "inferredAge": null,
+      "transcripts": [
+        {
+          "id": "archived-research",
+          "transcriptOrigin": "archived_research",
+          "generation": null,
+          "role": "source",
+          "sourceName": "010922.cha",
+          "sources": [
+            {
+              "id": "fixture-source-carousel-cha",
+              "name": "010922.cha",
+              "format": "cha",
+              "label": "Original CHAT transcript"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Child (CHI, target child)",
+              "text": "wind the tin carousel !",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "speaker": "Parent (FAT, father)",
+              "text": "count the painted horses with me .",
+              "start": 3,
+              "end": 7
+            }
+          ],
+          "sourceSha256": "e8b260b2c9bddc6d550ddbd517b56f0fd73a5da50f94c5c3741e8b57c0fbcfb9"
+        },
+        {
+          "id": "v2-evaluation",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v2",
+          "role": "evaluation",
+          "sourceName": "transcripts-v2/evaluation/010922.cha",
+          "sources": [
+            {
+              "id": "fixture-source-carousel-eval-cha",
+              "name": "010922-eval.cha",
+              "format": "cha",
+              "label": "Collection AI minimal CHAT (generation v2, evaluation)"
+            },
+            {
+              "id": "fixture-source-carousel-eval-txt",
+              "name": "010922-eval.txt",
+              "format": "txt",
+              "label": "Collection AI reading copy (generation v2, evaluation)"
+            },
+            {
+              "id": "fixture-source-carousel-eval-json",
+              "name": "010922-eval.json",
+              "format": "json",
+              "label": "Collection AI sidecar metadata (generation v2, evaluation)"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Child · AI label",
+              "speakerKind": "ai",
+              "text": "wind the tin carousel!",
+              "start": 0,
+              "end": 3
+            },
+            {
+              "speaker": "Father · AI label",
+              "speakerKind": "ai",
+              "text": "count the painted horses with me.",
+              "start": 3,
+              "end": 7
+            },
+            {
+              "speaker": "Other speaker · AI label",
+              "speakerKind": "ai",
+              "text": "hear the music box chime?",
+              "start": 7,
+              "end": 10
+            },
+            {
+              "speaker": "Unknown speaker",
+              "speakerKind": "ai",
+              "text": "xxx copper rattle@c.",
+              "start": 10,
+              "end": 12
+            }
+          ],
+          "sourceSha256": "852bd5e4e7c72685fc6ae434ad3ad6fc37e56cc4c5732d5c8032831e7bf4ae10",
+          "v2": {
+            "reviewStatus": "unreviewed_evaluated_ai",
+            "modelKind": "fine_tuned",
+            "hfRepo": "openai/whisper-large-v3",
+            "modelRevision": "synthetic-rev-001",
+            "adapterRevision": "synthetic-lora-v2",
+            "inferredAge": "1;09.22",
+            "insideMeasuredAgeRange": true,
+            "measuredAgeMin": "1;03.27",
+            "measuredAgeMax": "2;01.03",
+            "ageRangeDisclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+            "baseModelXxxCaveat": null,
+            "accuracy": {
+              "sourceSplit": "locked_test",
+              "gateReportPath": "tools/v2/reports/locked-test-gate-report.json",
+              "wer": {
+                "estimate": 0.142,
+                "ci95": [
+                  0.118,
+                  0.169
+                ]
+              },
+              "cer": {
+                "estimate": 0.075,
+                "ci95": [
+                  0.061,
+                  0.092
+                ]
+              },
+              "speakerPrecision": {
+                "Child": {
+                  "estimate": 0.964,
+                  "ci95": [
+                    0.948,
+                    0.979
+                  ]
+                },
+                "Father": {
+                  "estimate": 0.958,
+                  "ci95": [
+                    0.939,
+                    0.974
+                  ]
+                }
+              },
+              "utteranceTimingF1": {
+                "estimate": 0.881,
+                "ci95": [
+                  0.854,
+                  0.906
+                ],
+                "toleranceMs": 500
+              }
+            },
+            "modelAgreement": null,
+            "evaluationExhibit": {
+              "isEvaluationExhibit": true,
+              "neverDefault": true,
+              "lockedTestDay": "010922",
+              "archivedTranscriptPath": "010922.cha"
+            }
+          }
+        }
+      ],
+      "defaultTranscriptId": "archived-research",
+      "originalTranscriptId": "archived-research"
+    },
+    {
+      "id": "fixture-010514-kite",
+      "slug": "010514-kite",
+      "legacyId": "fixture-010514-kite",
+      "title": "Paper kite and cotton twine",
+      "overview": "An invented multi-generation session inside the measured age range testing a paper kite and cotton twine by the clover lawn.",
+      "topics": [
+        "Outings and nature",
+        "Play and imagination"
+      ],
+      "dates": [],
+      "ages": [],
+      "audio": [],
+      "preferredAudioId": null,
+      "moments": [
+        {
+          "title": "Launching the paper kite",
+          "description": "Unrolling cotton twine as the paper kite rises above the garden hedge.",
+          "start": 0,
+          "end": 9,
+          "locator": "Source JSON segments 0–1 (zero-based)"
+        }
+      ],
+      "limits": [
+        "Invented v2 fixture session inside the measured age range (1;03.27–2;01.03) with primary and comparison transcripts.",
+        "Invented local AI draft fixture; displayed age is inferred from the filename stem and calendar dates are never inferred."
+      ],
+      "association": "Invented multi-transcript v2 fixture pairing v1 (original), v2-primary (fine-tuned default), and v2-comparison (base model).",
+      "inferredAge": "1;05.14",
+      "transcripts": [
+        {
+          "id": "v1",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v1",
+          "role": "primary",
+          "sourceName": "010514-v1.json",
+          "sources": [
+            {
+              "id": "fixture-source-kite-v1-json",
+              "name": "010514-v1.json",
+              "format": "json",
+              "label": "Local AI transcript JSON (v1)"
+            }
+          ],
+          "passages": [
+            {
+              "text": "Hold the paper kite string tightly.",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "text": "The kite climbs above the clover lawn.",
+              "start": 4,
+              "end": 9
+            }
+          ],
+          "sourceSha256": "ae598cfd0a7010f9d54ecee3ea6f3a2ded97f72db54498de9c9043b12c502b0a"
+        },
+        {
+          "id": "v2-primary",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v2",
+          "role": "primary",
+          "sourceName": "transcripts-v2/primary/0wav/010514.cha",
+          "sources": [
+            {
+              "id": "fixture-source-kite-p-cha",
+              "name": "010514-v2-primary.cha",
+              "format": "cha",
+              "label": "Collection AI minimal CHAT (generation v2, primary)"
+            },
+            {
+              "id": "fixture-source-kite-p-txt",
+              "name": "010514-v2-primary.txt",
+              "format": "txt",
+              "label": "Collection AI reading copy (generation v2, primary)"
+            },
+            {
+              "id": "fixture-source-kite-p-json",
+              "name": "010514-v2-primary.json",
+              "format": "json",
+              "label": "Collection AI sidecar metadata (generation v2, primary)"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Child · AI label",
+              "speakerKind": "ai",
+              "text": "hold the crimson kite@c twine!",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "speaker": "Father · AI label",
+              "speakerKind": "ai",
+              "text": "watch the paper kite soar above the clover lawn.",
+              "start": 4,
+              "end": 9
+            },
+            {
+              "speaker": "Unknown speaker",
+              "speakerKind": "ai",
+              "text": "xxx gust near the willow.",
+              "start": 9,
+              "end": 12
+            }
+          ],
+          "sourceSha256": "dc40dd754bab49c99e02f351df768d9c359c0467653e197a4471637389f3bbb2",
+          "v2": {
+            "reviewStatus": "unreviewed_evaluated_ai",
+            "modelKind": "fine_tuned",
+            "hfRepo": "openai/whisper-large-v3",
+            "modelRevision": "synthetic-rev-001",
+            "adapterRevision": "synthetic-lora-v2",
+            "inferredAge": "1;05.14",
+            "insideMeasuredAgeRange": true,
+            "measuredAgeMin": "1;03.27",
+            "measuredAgeMax": "2;01.03",
+            "ageRangeDisclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+            "baseModelXxxCaveat": null,
+            "accuracy": {
+              "sourceSplit": "locked_test",
+              "gateReportPath": "tools/v2/reports/locked-test-gate-report.json",
+              "wer": {
+                "estimate": 0.142,
+                "ci95": [
+                  0.118,
+                  0.169
+                ]
+              },
+              "cer": {
+                "estimate": 0.075,
+                "ci95": [
+                  0.061,
+                  0.092
+                ]
+              },
+              "speakerPrecision": {
+                "Child": {
+                  "estimate": 0.964,
+                  "ci95": [
+                    0.948,
+                    0.979
+                  ]
+                },
+                "Father": {
+                  "estimate": 0.958,
+                  "ci95": [
+                    0.939,
+                    0.974
+                  ]
+                }
+              },
+              "utteranceTimingF1": {
+                "estimate": 0.881,
+                "ci95": [
+                  0.854,
+                  0.906
+                ],
+                "toleranceMs": 500
+              }
+            },
+            "modelAgreement": {
+              "status": "computed",
+              "comparisonAvailable": true,
+              "comparisonKind": "v2_base_vs_finetuned",
+              "comparisonTranscriptId": "v2-comparison",
+              "wordAgreement": 0.84,
+              "characterAgreement": 0.91,
+              "utteranceCountRatio": 1.0,
+              "note": "Model agreement is a diagnostic of consistency between base and fine-tuned transcripts, never evidence of accuracy."
+            },
+            "evaluationExhibit": null
+          }
+        },
+        {
+          "id": "v2-comparison",
+          "transcriptOrigin": "local_ai_draft",
+          "generation": "v2",
+          "role": "comparison",
+          "sourceName": "transcripts-v2/comparison/0wav/010514.cha",
+          "sources": [
+            {
+              "id": "fixture-source-kite-c-cha",
+              "name": "010514-v2-cmp.cha",
+              "format": "cha",
+              "label": "Collection AI minimal CHAT (generation v2, comparison)"
+            },
+            {
+              "id": "fixture-source-kite-c-txt",
+              "name": "010514-v2-cmp.txt",
+              "format": "txt",
+              "label": "Collection AI reading copy (generation v2, comparison)"
+            },
+            {
+              "id": "fixture-source-kite-c-json",
+              "name": "010514-v2-cmp.json",
+              "format": "json",
+              "label": "Collection AI sidecar metadata (generation v2, comparison)"
+            }
+          ],
+          "passages": [
+            {
+              "speaker": "Child · AI label",
+              "speakerKind": "ai",
+              "text": "hold the crimson kite twine!",
+              "start": 0,
+              "end": 4
+            },
+            {
+              "speaker": "Father · AI label",
+              "speakerKind": "ai",
+              "text": "watch the paper kite soar above the clover lawn.",
+              "start": 4,
+              "end": 9
+            },
+            {
+              "speaker": "Unknown speaker",
+              "speakerKind": "ai",
+              "text": "gust near the willow.",
+              "start": 9,
+              "end": 12
+            }
+          ],
+          "sourceSha256": "2ddb628b4a19beb4d76d41779e291fd0961c09246e5a12f7229340597b544b44",
+          "v2": {
+            "reviewStatus": "unreviewed_evaluated_ai",
+            "modelKind": "base",
+            "hfRepo": "openai/whisper-large-v3",
+            "modelRevision": "synthetic-rev-001",
+            "adapterRevision": null,
+            "inferredAge": "1;05.14",
+            "insideMeasuredAgeRange": true,
+            "measuredAgeMin": "1;03.27",
+            "measuredAgeMax": "2;01.03",
+            "ageRangeDisclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+            "baseModelXxxCaveat": "This transcript was produced by the base model, which cannot emit unintelligible-speech markers (xxx) or child invented-form markers (@c). The absence of xxx never implies that the speech was intelligible.",
+            "accuracy": {
+              "sourceSplit": "locked_test",
+              "gateReportPath": "tools/v2/reports/locked-test-gate-report.json",
+              "wer": {
+                "estimate": 0.142,
+                "ci95": [
+                  0.118,
+                  0.169
+                ]
+              },
+              "cer": {
+                "estimate": 0.075,
+                "ci95": [
+                  0.061,
+                  0.092
+                ]
+              },
+              "speakerPrecision": {
+                "Child": {
+                  "estimate": 0.964,
+                  "ci95": [
+                    0.948,
+                    0.979
+                  ]
+                },
+                "Father": {
+                  "estimate": 0.958,
+                  "ci95": [
+                    0.939,
+                    0.974
+                  ]
+                }
+              },
+              "utteranceTimingF1": {
+                "estimate": 0.881,
+                "ci95": [
+                  0.854,
+                  0.906
+                ],
+                "toleranceMs": 500
+              }
+            },
+            "modelAgreement": {
+              "status": "computed",
+              "comparisonAvailable": true,
+              "comparisonKind": "v2_base_vs_finetuned",
+              "comparisonTranscriptId": "v2-primary",
+              "wordAgreement": 0.84,
+              "characterAgreement": 0.91,
+              "utteranceCountRatio": 1.0,
+              "note": "Model agreement is a diagnostic of consistency between base and fine-tuned transcripts, never evidence of accuracy."
+            },
+            "evaluationExhibit": null
+          }
+        }
+      ],
+      "defaultTranscriptId": "v2-primary",
+      "originalTranscriptId": "v1"
     }
   ],
   "documents": [
@@ -510,7 +1015,7 @@
       "title": "Sources and methods",
       "description": "Explains transcript origins, source ages, filename-inferred ages, and fixture limits.",
       "category": "guide",
-      "markdown": "# Sources and methods\n\nThis invented fixture document explains how transcript origins, source ages, and filename-inferred ages are kept distinct in the automated test collection.\n\n## Ages and dates\n\n- **Source ages:** Archived research transcripts may record the child's age directly in their CHAT metadata (`years;months.days`).\n- **Inferred ages:** When a session has no source age, the collection may display an inferred age parsed from a six-digit filename stem, always visibly labelled *(inferred from filename)* and stored separately from source ages.\n- **Dates are never inferred:** Calendar dates appear only where established by source metadata and are never derived from filenames.\n",
+      "markdown": "# Sources and methods\n\nThis invented fixture document explains how transcript origins, generations, gates, measured age range, comparison transcripts, model agreement, cloud staging, source ages, and filename-inferred ages are kept distinct in the automated test collection.\n\n## Generations, gates, and cloud staging\n\n- **Generation v1 (generated locally):** Whisper speech-recognition drafts generated locally on a Mac with no speaker attribution.\n- **Generation v2 (evaluated AI):** Produced on Google Colab GPUs using one temporary, SHA-256-verified Google Drive staging copy holding only the needed recordings and archived CHAT text (no app credentials or privacy configuration; deleted at ship; ADR 0007). Uses minimal CHAT spoken forms (`xxx`, `@c`, no analysis tiers) and AI speaker labels (`Child · AI label`, `Father · AI label`, `Other speaker · AI label`, `Unknown speaker` abstention).\n- **Ship gates and measured age range:** Evaluated on a day-level split (32 train, 7 tune, 8 locked test days) against beat-baseline, do-no-harm, and >=95% Child/Father precision gates. Accuracy is measured only within `1;03.27–2;01.03`; older sessions disclose `\"accuracy not measured at this age\"` and pair a base-model primary transcript (which cannot emit `xxx` or `@c`) with a fine-tuned **comparison transcript** and **model agreement** consistency diagnostic.\n- **Evaluation transcripts:** On locked-test-day sessions, generation-v2 evaluation transcripts appear as labelled exhibits beside the archived research transcript and are never the default.\n\n## Ages and dates\n\n- **Source ages:** Archived research transcripts may record the child's age directly in their CHAT metadata (`years;months.days`).\n- **Inferred ages:** When a session has no source age, the collection may display an inferred age parsed from a six-digit filename stem, always visibly labelled *(inferred from filename)* and stored separately from source ages.\n- **Dates are never inferred:** Calendar dates appear only where established by source metadata and are never derived from filenames.\n",
       "assets": [
         {
           "id": "fixture-doc-methods-md",
@@ -624,8 +1129,85 @@
       "pathname": "archive/v1/files/fixture-methods-and-audit.md",
       "name": "fixture-methods-and-audit.md",
       "contentType": "text/markdown; charset=utf-8",
-      "bytes": 692,
-      "sha256": "47026a7f5ccda12ac991698a743eeda973dde35ea5a47c899ff962b67e59b011"
+      "bytes": 2074,
+      "sha256": "8ed49a1288b2409d1b434a67c3e4171dc706460e3657fae548b0609c8ba9519e"
+    },
+    "fixture-source-carousel-cha": {
+      "pathname": "archive/v1/files/010922.cha",
+      "name": "010922.cha",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 252,
+      "sha256": "e8b260b2c9bddc6d550ddbd517b56f0fd73a5da50f94c5c3741e8b57c0fbcfb9"
+    },
+    "fixture-source-carousel-eval-cha": {
+      "pathname": "archive/v1/files/010922-eval.cha",
+      "name": "010922-eval.cha",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 1287,
+      "sha256": "852bd5e4e7c72685fc6ae434ad3ad6fc37e56cc4c5732d5c8032831e7bf4ae10"
+    },
+    "fixture-source-carousel-eval-txt": {
+      "pathname": "archive/v1/files/010922-eval.txt",
+      "name": "010922-eval.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 1197,
+      "sha256": "4cc0fd0563286fa3c99fe4604a9e8a08c640afa70921300295526b94bb213680"
+    },
+    "fixture-source-carousel-eval-json": {
+      "pathname": "archive/v1/files/010922-eval.json",
+      "name": "010922-eval.json",
+      "contentType": "application/json",
+      "bytes": 7110,
+      "sha256": "308d7fb6878b5b78249936561015b24008b3eff27912ae51a8d489a622962832"
+    },
+    "fixture-source-kite-v1-json": {
+      "pathname": "archive/v1/files/010514-v1.json",
+      "name": "010514-v1.json",
+      "contentType": "application/json",
+      "bytes": 374,
+      "sha256": "ae598cfd0a7010f9d54ecee3ea6f3a2ded97f72db54498de9c9043b12c502b0a"
+    },
+    "fixture-source-kite-p-cha": {
+      "pathname": "archive/v1/files/010514-v2-primary.cha",
+      "name": "010514-v2-primary.cha",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 1156,
+      "sha256": "dc40dd754bab49c99e02f351df768d9c359c0467653e197a4471637389f3bbb2"
+    },
+    "fixture-source-kite-p-txt": {
+      "pathname": "archive/v1/files/010514-v2-primary.txt",
+      "name": "010514-v2-primary.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 1039,
+      "sha256": "3a8f9f0492a11e83ee86e105aa834602ee3a9a04899d2348d3b981e41ec63337"
+    },
+    "fixture-source-kite-p-json": {
+      "pathname": "archive/v1/files/010514-v2-primary.json",
+      "name": "010514-v2-primary.json",
+      "contentType": "application/json",
+      "bytes": 6734,
+      "sha256": "99b259801b809b00270b3536e803d67465376c20a8b412295290e05d2cf2ff73"
+    },
+    "fixture-source-kite-c-cha": {
+      "pathname": "archive/v1/files/010514-v2-cmp.cha",
+      "name": "010514-v2-cmp.cha",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 1367,
+      "sha256": "2ddb628b4a19beb4d76d41779e291fd0961c09246e5a12f7229340597b544b44"
+    },
+    "fixture-source-kite-c-txt": {
+      "pathname": "archive/v1/files/010514-v2-cmp.txt",
+      "name": "010514-v2-cmp.txt",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 1257,
+      "sha256": "174e045168564a9050b68e895e0de13c0794be66b65323ad1b7a9d9085de3207"
+    },
+    "fixture-source-kite-c-json": {
+      "pathname": "archive/v1/files/010514-v2-cmp.json",
+      "name": "010514-v2-cmp.json",
+      "contentType": "application/json",
+      "bytes": 6882,
+      "sha256": "41a5d19775fca8495f08405d7082190f7faa147b0c6d6e9dea657c2180a9e3f5"
     }
   }
 }

@@ -1,0 +1,219 @@
+{
+  "schema_version": "1.0.0",
+  "generation": "v2",
+  "transcript_origin": "collection AI draft",
+  "transcript_role": "comparison",
+  "review_status": "unreviewed_evaluated_ai",
+  "recording": {
+    "stem": "010514",
+    "rel_path": "audio/0wav/010514.wav",
+    "rel_stem": "0wav/010514",
+    "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "size_bytes": 1024,
+    "duration_ms": 12000,
+    "inferred_age": "1;05.14",
+    "inferred_age_source": "filename_inferred",
+    "inside_measured_age_range": true,
+    "measured_age_min": "1;03.27",
+    "measured_age_max": "2;01.03",
+    "accuracy_measured_at_age": true
+  },
+  "routing": {
+    "selected_kind": "base",
+    "primary_kind": "fine_tuned",
+    "router_status": "synthetic_fixture",
+    "candidate_id": "whisper-large-v3-base",
+    "hf_repo": "openai/whisper-large-v3",
+    "model_revision": "synthetic-rev-001",
+    "adapter_revision": null,
+    "reason": "Synthetic fixture routing for browser and accessibility testing."
+  },
+  "models": {
+    "asr": {
+      "variant": "base",
+      "hf_repo": "openai/whisper-large-v3",
+      "revision": "synthetic-rev-001",
+      "adapter_revision": null
+    }
+  },
+  "provenance": {
+    "settings_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run_commit_sha": "0000000",
+    "outputs": {
+      "chat_rel_path": "comparison/0wav/010514.cha",
+      "chat_sha256": "2ddb628b4a19beb4d76d41779e291fd0961c09246e5a12f7229340597b544b44",
+      "readable_rel_path": "comparison/0wav/010514.txt",
+      "readable_sha256": "174e045168564a9050b68e895e0de13c0794be66b65323ad1b7a9d9085de3207"
+    }
+  },
+  "disclosures": {
+    "evaluated_ai_notice": "EVALUATED AI TRANSCRIPT (collection AI draft, generation v2): Unreviewed machine transcription and AI speaker attribution (ADR 0004).",
+    "age_range_disclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+    "base_model_xxx_caveat": "This transcript was produced by the base model, which cannot emit unintelligible-speech markers (xxx) or child invented-form markers (@c). The absence of xxx never implies that the speech was intelligible.",
+    "word_timings_unmeasured": true,
+    "word_timings_caveat": "Word-level timings are unmeasured (ADR 0013)."
+  },
+  "model_agreement": {
+    "status": "computed",
+    "comparison_available": true,
+    "comparison_kind": "v2_base_vs_finetuned",
+    "comparison_transcript_rel_path": "primary/0wav/010514.json",
+    "word_agreement": 0.84,
+    "character_agreement": 0.91,
+    "utterance_count_ratio": 1.0,
+    "note": "Model agreement is a diagnostic of consistency between base and fine-tuned transcripts, never evidence of accuracy."
+  },
+  "per_session_metrics": {
+    "measured_age_range": {
+      "status": "measured",
+      "inside": true,
+      "min_age": "1;03.27",
+      "max_age": "2;01.03",
+      "inferred_age": "1;05.14",
+      "disclosure": "Inside measured age range (1;03.27–2;01.03)."
+    },
+    "accuracy": {
+      "source_split": "locked_test",
+      "gate_report_path": "tools/v2/reports/locked-test-gate-report.json",
+      "wer": {
+        "estimate": 0.142,
+        "ci_95": [
+          0.118,
+          0.169
+        ]
+      },
+      "cer": {
+        "estimate": 0.075,
+        "ci_95": [
+          0.061,
+          0.092
+        ]
+      },
+      "speaker_precision": {
+        "Child": {
+          "estimate": 0.964,
+          "ci_95": [
+            0.948,
+            0.979
+          ]
+        },
+        "Father": {
+          "estimate": 0.958,
+          "ci_95": [
+            0.939,
+            0.974
+          ]
+        }
+      },
+      "utterance_timing_f1": {
+        "estimate": 0.881,
+        "ci_95": [
+          0.854,
+          0.906
+        ],
+        "tolerance_ms": 500
+      }
+    },
+    "model_agreement": {
+      "status": "computed",
+      "comparison_available": true,
+      "comparison_kind": "v2_base_vs_finetuned",
+      "comparison_transcript_rel_path": "primary/0wav/010514.json",
+      "word_agreement": 0.84,
+      "character_agreement": 0.91,
+      "utterance_count_ratio": 1.0,
+      "note": "Model agreement is a diagnostic of consistency between base and fine-tuned transcripts, never evidence of accuracy."
+    }
+  },
+  "evaluation_exhibit": null,
+  "speaker_summary": {
+    "total_utterances": 3,
+    "counts": {
+      "Child": 1,
+      "Father": 1,
+      "Other speaker": 0,
+      "Unknown speaker": 1
+    },
+    "unknown_abstention_rate": 0.3333
+  },
+  "utterances": [
+    {
+      "passage_number": 1,
+      "start_ms": 0,
+      "end_ms": 4000,
+      "duration_ms": 4000,
+      "text": "hold the crimson kite twine",
+      "terminator": "!",
+      "raw_asr_text": "hold the crimson kite twine!",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Child",
+      "readable_speaker_label": "Child (AI label)",
+      "chat_participant_code": "AIC",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.96,
+        "Father": 0.02,
+        "Other": 0.02
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 2,
+      "start_ms": 4000,
+      "end_ms": 9000,
+      "duration_ms": 5000,
+      "text": "watch the paper kite soar above the clover lawn",
+      "terminator": ".",
+      "raw_asr_text": "watch the paper kite soar above the clover lawn.",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Father",
+      "readable_speaker_label": "Father (AI label)",
+      "chat_participant_code": "AIF",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.02,
+        "Father": 0.96,
+        "Other": 0.02
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 3,
+      "start_ms": 9000,
+      "end_ms": 12000,
+      "duration_ms": 3000,
+      "text": "gust near the willow",
+      "terminator": ".",
+      "raw_asr_text": "gust near the willow.",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Unknown speaker",
+      "readable_speaker_label": "Unknown speaker",
+      "chat_participant_code": "AIU",
+      "speaker_confidence": 0.72,
+      "speaker_probabilities": {
+        "Child": 0.34,
+        "Father": 0.33,
+        "Other": 0.33
+      },
+      "speaker_abstained": true,
+      "abstention_reason": "below_calibrated_threshold",
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    }
+  ]
+}

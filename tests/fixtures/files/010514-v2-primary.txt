@@ -1,0 +1,15 @@
+The Seth Tapes — v2 Evaluated AI Reading Copy (010514)
+================================================================
+EVALUATED AI TRANSCRIPT (collection AI draft, generation v2): Unreviewed machine transcription and AI speaker attribution (ADR 0004). Never verified as human gold text.
+Source recording: audio/0wav/010514.wav
+Transcript origin: collection AI draft | Generation: v2 | Role: primary
+Inferred age (from filename): 1;05.14
+Age-range status: Inside measured age range (<= 2;01.03); still unreviewed evaluated AI.
+Model: openai/whisper-large-v3 @ synthetic-rev-001 (fine_tuned)
+Provenance: settings_hash=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | run_commit=0000000
+
+TRANSCRIPT
+----------------------------------------------------------------
+[1] 00:00:00.000-00:00:04.000 | Child (AI label): hold the crimson kite@c twine!
+[2] 00:00:04.000-00:00:09.000 | Father (AI label): watch the paper kite soar above the clover lawn.
+[3] 00:00:09.000-00:00:12.000 | Unknown speaker: xxx gust near the willow.

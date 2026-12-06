@@ -327,7 +327,7 @@ test('search cards link to /sessions/<slug>, browser Back restores previous resu
   await page.getByRole('button', { name: /Clear filters/i }).click();
   await page.getByLabel('Theme', { exact: true }).selectOption('Play and imagination');
   await page.getByLabel('Sort by').selectOption('age-desc');
-  await expect(page.locator('.results-toolbar h2')).toHaveText('2 sessions');
+  await expect(page.locator('.results-toolbar h2')).toHaveText('4 sessions');
   const submarineLink = page.getByRole('link', { name: /Yellow submarine in the courtyard/i });
   await expect(submarineLink).toHaveAttribute('href', /^\/sessions\/020110-tb(?:\?|#|$)/);
 
@@ -340,7 +340,7 @@ test('search cards link to /sessions/<slug>, browser Back restores previous resu
   await expect(page.getByRole('heading', { level: 1, name: 'Search the archive' })).toBeVisible();
   await expect(page.getByLabel('Theme', { exact: true })).toHaveValue('Play and imagination');
   await expect(page.getByLabel('Sort by')).toHaveValue('age-desc');
-  await expect(page.locator('.results-toolbar h2')).toHaveText('2 sessions');
+  await expect(page.locator('.results-toolbar h2')).toHaveText('4 sessions');
 });
 
 test('two-transcript fixture session renders its default transcript, searches cleanly, keeps private headers, and passes axe across themes', async ({ page, request }) => {

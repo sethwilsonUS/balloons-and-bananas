@@ -40,12 +40,13 @@ test('age-band timeline renders semantic list navigator (zero canvas), VoiceOver
   const nav = page.getByRole('navigation', { name: 'Jump to age band' });
   await expect(nav).toBeVisible();
   await expect(nav.locator('canvas')).toHaveCount(0);
-  await expect(nav.locator('ul > li')).toHaveCount(4);
+  await expect(nav.locator('ul > li')).toHaveCount(5);
 
   const navLinks = nav.locator('ul > li > a');
-  await expect(navLinks).toHaveCount(4);
+  await expect(navLinks).toHaveCount(5);
   const expectedBands = [
-    { href: '#age-1-6', name: '1;6–1;11 — 1 session', id: 'age-1-6', prose: '1 year, 6 to 11 months' },
+    { href: '#age-1-0', name: '1;0–1;5 — 1 session', id: 'age-1-0', prose: '1 year, 0 to 5 months' },
+    { href: '#age-1-6', name: '1;6–1;11 — 2 sessions', id: 'age-1-6', prose: '1 year, 6 to 11 months' },
     { href: '#age-2-0', name: '2;0–2;5 — 1 session', id: 'age-2-0', prose: '2 years, 0 to 5 months' },
     { href: '#age-2-6', name: '2;6–2;11 — 2 sessions', id: 'age-2-6', prose: '2 years, 6 to 11 months' },
     { href: '#age-unknown', name: 'Age unknown — 1 session', id: 'age-unknown', prose: 'No source or filename-inferred age' },
@@ -75,7 +76,9 @@ test('age-band timeline renders semantic list navigator (zero canvas), VoiceOver
   }
 
   // Every session on /sessions explicitly distinguishes source age vs inferred age vs unrecorded in Details view.
-  await expect(page.locator('#age-1-6 dl.catalog-record')).toContainText('1 year, 8 months, 15 days (source age)');
+  await expect(page.locator('#age-1-0 dl.catalog-record')).toContainText('1 year, 5 months, 14 days (inferred from filename)');
+  await expect(page.locator('#age-1-6 dl.catalog-record').nth(0)).toContainText('1 year, 8 months, 15 days (source age)');
+  await expect(page.locator('#age-1-6 dl.catalog-record').nth(1)).toContainText('1 year, 9 months, 22 days (source age)');
   await expect(page.locator('#age-2-0 dl.catalog-record')).toContainText('2 years, 1 month, 10 days (source age)');
   await expect(page.locator('#age-2-6 dl.catalog-record').nth(0)).toContainText('2 years, 6 months, 4 days (inferred from filename)');
   await expect(page.locator('#age-2-6 dl.catalog-record').nth(1)).toContainText('2 years, 9 months, 12 days (inferred from filename)');
@@ -84,7 +87,9 @@ test('age-band timeline renders semantic list navigator (zero canvas), VoiceOver
 
   // Switch to List view and verify source vs inferred age distinction remains explicit on every row.
   await page.getByRole('button', { name: 'List', exact: true }).click();
-  await expect(page.locator('#age-1-6 dl.catalog-record')).toContainText('1 year, 8 months, 15 days (source age)');
+  await expect(page.locator('#age-1-0 dl.catalog-record')).toContainText('1 year, 5 months, 14 days (inferred from filename)');
+  await expect(page.locator('#age-1-6 dl.catalog-record').nth(0)).toContainText('1 year, 8 months, 15 days (source age)');
+  await expect(page.locator('#age-1-6 dl.catalog-record').nth(1)).toContainText('1 year, 9 months, 22 days (source age)');
   await expect(page.locator('#age-2-0 dl.catalog-record')).toContainText('2 years, 1 month, 10 days (source age)');
   await expect(page.locator('#age-2-6 dl.catalog-record').nth(0)).toContainText('2 years, 6 months, 4 days (inferred from filename)');
   await expect(page.locator('#age-2-6 dl.catalog-record').nth(1)).toContainText('2 years, 9 months, 12 days (inferred from filename)');
@@ -131,12 +136,13 @@ test('age-band links are keyboard operable, linkable via /sessions#age-2-0, and 
   await expect(nav.getByRole('link', { name: 'Age unknown — 1 session' })).toHaveAttribute('aria-current', 'location');
 
   // Jump to #age-1-6 while filtered: ?origin=archived_research persists cleanly across hash navigation.
-  await nav.getByRole('link', { name: '1;6–1;11 — 1 session' }).click();
+  await nav.getByRole('link', { name: '1;6–1;11 — 2 sessions' }).click();
   await expect(page).toHaveURL(/\/sessions\?origin=archived_research#age-1-6$/);
   await expect(originSelect).toHaveValue('archived_research');
-  await expect(nav.getByRole('link', { name: '1;6–1;11 — 1 session' })).toHaveAttribute('aria-current', 'location');
+  await expect(nav.getByRole('link', { name: '1;6–1;11 — 2 sessions' })).toHaveAttribute('aria-current', 'location');
   await expect(page.locator('.age-band-group h3 a')).toHaveText([
     'Blue locomotive and wooden bridge',
+    'Tin carousel and painted horses',
     'Cardboard observatory without audio',
   ]);
 
@@ -144,12 +150,12 @@ test('age-band links are keyboard operable, linkable via /sessions#age-2-0, and 
   await page.reload();
   await expect(page).toHaveURL(/\/sessions\?origin=archived_research#age-1-6$/);
   await expect(originSelect).toHaveValue('archived_research');
-  await expect(nav.getByRole('link', { name: '1;6–1;11 — 1 session' })).toHaveAttribute('aria-current', 'location');
+  await expect(nav.getByRole('link', { name: '1;6–1;11 — 2 sessions' })).toHaveAttribute('aria-current', 'location');
 
   // Switching to local_ai_draft drops #age-1-6 cleanly because 1;6-1;11 has no local AI draft sessions.
   await originSelect.selectOption('local_ai_draft');
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);
-  await expect(nav.locator('ul > li')).toHaveCount(1);
+  await expect(nav.locator('ul > li')).toHaveCount(2);
   await nav.getByRole('link', { name: '2;6–2;11 — 2 sessions' }).click();
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft#age-2-6$/);
   await expect(nav.getByRole('link', { name: '2;6–2;11 — 2 sessions' })).toHaveAttribute('aria-current', 'location');
@@ -163,7 +169,7 @@ test('age-band links are keyboard operable, linkable via /sessions#age-2-0, and 
   await page.goBack();
   await expect(page).toHaveURL(/\/sessions\?origin=archived_research#age-1-6$/);
   await expect(originSelect).toHaveValue('archived_research');
-  await expect(nav.getByRole('link', { name: '1;6–1;11 — 1 session' })).toHaveAttribute('aria-current', 'location');
+  await expect(nav.getByRole('link', { name: '1;6–1;11 — 2 sessions' })).toHaveAttribute('aria-current', 'location');
 
   await page.goForward();
   await expect(page).toHaveURL(/\/sessions\?origin=local_ai_draft$/);

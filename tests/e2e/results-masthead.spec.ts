@@ -114,7 +114,7 @@ test('results view removes duplicated theme chip row while preserving overview s
   const themeSelect = page.getByLabel('Theme', { exact: true });
   await expect(themeSelect).toBeVisible();
   await themeSelect.selectOption('Play and imagination');
-  await expect(page.locator('.results-toolbar h2')).toHaveText('2 sessions');
+  await expect(page.locator('.results-toolbar h2')).toHaveText('4 sessions');
 
   // Changing the Theme select updates results cleanly
   await themeSelect.selectOption('Vision and access');
@@ -177,20 +177,20 @@ test('switching Details and List views never leaves a stale "Searching…" statu
   const detailsButton = page.getByRole('button', { name: 'Details', exact: true });
   const listButton = page.getByRole('button', { name: 'List', exact: true });
 
-  await expect(status).toHaveText('1–5 of 5 sessions');
+  await expect(status).toHaveText('1–7 of 7 sessions');
   await expect(detailsButton).toHaveAttribute('aria-pressed', 'true');
 
   // Switching Details -> List -> Details with all results on page 1 never enters "Searching…"
   await listButton.click();
   await expect(listButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sessions-compact-list')).toBeVisible();
-  await expect(status).toHaveText('1–5 of 5 sessions');
+  await expect(status).toHaveText('1–7 of 7 sessions');
   await expect(status).not.toContainText('Searching');
 
   await detailsButton.click();
   await expect(detailsButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.session-card').first()).toBeVisible();
-  await expect(status).toHaveText('1–5 of 5 sessions');
+  await expect(status).toHaveText('1–7 of 7 sessions');
   await expect(status).not.toContainText('Searching');
 
   // With an active query, switching Details <-> List never flashes or leaves "Searching…"
@@ -208,7 +208,7 @@ test('switching Details and List views never leaves a stale "Searching…" statu
 
   // Simulate a large paginated archive (>18 items) with a slow List fetch and rapid List -> Details toggle
   await page.getByRole('button', { name: /Clear filters/i }).click();
-  await expect(status).toHaveText('1–5 of 5 sessions');
+  await expect(status).toHaveText('1–7 of 7 sessions');
 
   let releaseSlowList = () => {};
   let slowListStarted = false;

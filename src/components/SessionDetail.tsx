@@ -20,6 +20,14 @@ import {
   getDefaultTranscript,
   getOrderedSessionTranscripts,
 } from '../lib/sessions';
+import {
+  formatMetricWithCi,
+  formatProportionPercent,
+  formatV2ModelSummary,
+  getEvaluationExhibitTranscripts,
+  isAiSpeakerAbstention,
+  isPassageAiSpeaker,
+} from '../lib/v2-disclosures';
 import { timeLabel, transcriptOriginLabels } from './api';
 import { CitePassageButton } from './CiteControl';
 import { useSessionTranscript } from './SessionTranscriptContext';
@@ -199,6 +207,170 @@ export function SessionBody({
   </>;
 }
 
+function TranscriptV2Disclosure({
+  session,
+  activeTranscript,
+  onSelectTranscript,
+}: {
+  session: Session;
+  activeTranscript: SessionTranscript;
+  onSelectTranscript?: (transcriptId: string) => void;
+}) {
+  const v2 = activeTranscript.v2;
+  const isEvaluation = activeTranscript.role === 'evaluation';
+  if (!v2 && activeTranscript.generation !== 'v2') return null;
+
+  const originalArchived = session.transcripts.find(t => t.transcriptOrigin === 'archived_research');
+  const comparisonTargetId = v2?.modelAgreement?.comparisonTranscriptId;
+  const comparisonTranscript = comparisonTargetId
+    ? session.transcripts.find(t => t.id === comparisonTargetId)
+    : undefined;
+
+  return (
+    <section className="v2-disclosure-panel" aria-labelledby="v2-disclosure-heading">
+      <div className="v2-disclosure-header">
+        <h3 id="v2-disclosure-heading">Generation v2 transcript disclosure</h3>
+        <span className="v2-status-pill">Unreviewed evaluated AI</span>
+      </div>
+      {isEvaluation && (
+        <div className="v2-evaluation-banner" role="note">
+          <p>
+            <strong>Evaluation exhibit (locked test set, never default):</strong>{' '}
+            {v2?.evaluationExhibit
+              ? `Generated for locked-test day ${v2.evaluationExhibit.lockedTestDay} beside archived transcript ${v2.evaluationExhibit.archivedTranscriptPath} for comparison.`
+              : 'Published beside the archived research transcript for evaluation comparison; never a session default.'}
+          </p>
+          {originalArchived && onSelectTranscript && (
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={() => onSelectTranscript(originalArchived.id)}
+            >
+              Return to archived research default
+            </button>
+          )}
+        </div>
+      )}
+      <dl className="v2-disclosure-list">
+        <div className="v2-disclosure-row">
+          <dt>Origin, generation &amp; role</dt>
+          <dd>
+            Collection AI draft · generation {activeTranscript.generation ?? 'v2'} · {formatTranscriptRoleLabel(activeTranscript.role)}
+            {activeTranscript.role === 'comparison'
+              ? ' (produced to measure model agreement rather than as the session text)'
+              : ''}
+          </dd>
+        </div>
+        {v2 && (
+          <>
+            <div className="v2-disclosure-row">
+              <dt>Model</dt>
+              <dd>{formatV2ModelSummary(v2)}</dd>
+            </div>
+            <div className="v2-disclosure-row">
+              <dt>Measured age range</dt>
+              <dd>
+                {v2.insideMeasuredAgeRange ? (
+                  <>
+                    <p className="v2-disclosure-lead">
+                      {v2.ageRangeDisclosure.toLowerCase().includes(v2.measuredAgeMin.toLowerCase())
+                        ? v2.ageRangeDisclosure
+                        : `Inside measured age range (${v2.measuredAgeMin}–${v2.measuredAgeMax}): ${v2.ageRangeDisclosure}`}
+                    </p>
+                    {v2.accuracy ? (
+                      <div className="v2-accuracy-block">
+                        <p className="small muted">
+                          Locked-test accuracy ({v2.accuracy.sourceSplit}, 95% confidence intervals)
+                          {v2.accuracy.gateReportPath ? ` · ${v2.accuracy.gateReportPath}` : ''}
+                        </p>
+                        <dl className="v2-metrics-list">
+                          <div>
+                            <dt>Word error rate (WER)</dt>
+                            <dd>{formatMetricWithCi(v2.accuracy.wer)}</dd>
+                          </div>
+                          <div>
+                            <dt>Character error rate (CER)</dt>
+                            <dd>{formatMetricWithCi(v2.accuracy.cer)}</dd>
+                          </div>
+                          <div>
+                            <dt>Child speaker precision</dt>
+                            <dd>{formatMetricWithCi(v2.accuracy.speakerPrecision.Child)}</dd>
+                          </div>
+                          <div>
+                            <dt>Father speaker precision</dt>
+                            <dd>{formatMetricWithCi(v2.accuracy.speakerPrecision.Father)}</dd>
+                          </div>
+                          <div>
+                            <dt>Utterance timing F1 (±{v2.accuracy.utteranceTimingF1.toleranceMs} ms)</dt>
+                            <dd>{formatMetricWithCi(v2.accuracy.utteranceTimingF1)}</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    ) : (
+                      <p className="small muted">Locked-test accuracy figures are not yet attached to this transcript.</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="v2-disclosure-lead">
+                    {v2.ageRangeDisclosure.toLowerCase().includes(v2.measuredAgeMin.toLowerCase())
+                      ? v2.ageRangeDisclosure
+                      : (
+                        <>
+                          <strong>Accuracy not measured at this age</strong> (outside measured age range {v2.measuredAgeMin}–{v2.measuredAgeMax}). {v2.ageRangeDisclosure}
+                        </>
+                      )}
+                  </p>
+                )}
+              </dd>
+            </div>
+            {(v2.modelKind === 'base' || v2.baseModelXxxCaveat) && (
+              <div className="v2-disclosure-row">
+                <dt>Base-model intelligibility caveat</dt>
+                <dd>
+                  {v2.baseModelXxxCaveat
+                    ?? 'This transcript was produced by the base model, which cannot emit unintelligible-speech markers (xxx) or child invented-form markers (@c). The absence of xxx never implies that the speech was intelligible.'}
+                </dd>
+              </div>
+            )}
+            {v2.modelAgreement && v2.modelAgreement.comparisonAvailable && (
+              <div className="v2-disclosure-row">
+                <dt>Model agreement</dt>
+                <dd>
+                  <p className="v2-agreement-figures">
+                    {v2.modelAgreement.wordAgreement !== null && (
+                      <span>Word agreement: <strong>{formatProportionPercent(v2.modelAgreement.wordAgreement)}</strong></span>
+                    )}
+                    {v2.modelAgreement.characterAgreement !== null && (
+                      <span>Character agreement: <strong>{formatProportionPercent(v2.modelAgreement.characterAgreement)}</strong></span>
+                    )}
+                    {v2.modelAgreement.utteranceCountRatio !== null && (
+                      <span>Utterance count ratio: <strong>{v2.modelAgreement.utteranceCountRatio.toFixed(2)}</strong></span>
+                    )}
+                  </p>
+                  <p className="small muted">{v2.modelAgreement.note}</p>
+                  {comparisonTranscript && comparisonTranscript.id !== activeTranscript.id && onSelectTranscript && (
+                    <button
+                      type="button"
+                      className="button secondary small v2-switch-inline"
+                      onClick={() => onSelectTranscript(comparisonTranscript.id)}
+                    >
+                      Inspect comparison transcript ({comparisonTranscript.id})
+                    </button>
+                  )}
+                </dd>
+              </div>
+            )}
+          </>
+        )}
+      </dl>
+      <p className="small muted v2-disclosure-footnote">
+        AI speaker labels (<code>Child · AI label</code>, <code>Father · AI label</code>, <code>Other speaker · AI label</code>) are AI-assigned and distinct from archive source codes; <code>Unknown speaker</code> marks an attribution abstention. Word-level timings are unmeasured and excluded.{' '}
+        <a href="/about#generations-and-evaluation">How generations &amp; gates work</a>
+      </p>
+    </section>
+  );
+}
+
 function Transcript({
   session,
   activeTranscript,
@@ -238,6 +410,10 @@ function Transcript({
 
   const orderedTranscripts = useMemo(
     () => getOrderedSessionTranscripts(session),
+    [session],
+  );
+  const evaluationExhibits = useMemo(
+    () => getEvaluationExhibitTranscripts(session),
     [session],
   );
   const isMultiTranscript = session.transcripts.length > 1;
@@ -459,6 +635,7 @@ function Transcript({
             const tags: string[] = [];
             if (candidate.id === session.defaultTranscriptId) tags.push('default');
             if (candidate.id === session.originalTranscriptId) tags.push('original');
+            if (candidate.role === 'evaluation') tags.push('exhibit · never default');
             return (
               <button
                 key={candidate.id}
@@ -494,10 +671,35 @@ function Transcript({
         </p>
       </div>
     )}
+    {activeTranscript.role !== 'evaluation' && evaluationExhibits.length > 0 && (
+      <div className="v2-exhibit-callout" role="note">
+        <p>
+          <strong>Evaluation exhibit available (never default):</strong>{' '}
+          This locked-test-set session includes a generation-v2 evaluation transcript published beside the archived research transcript for comparison.
+        </p>
+        <div className="v2-exhibit-callout-actions">
+          {evaluationExhibits.map(exhibit => (
+            <button
+              key={exhibit.id}
+              type="button"
+              className="button secondary small"
+              onClick={() => onSelectTranscript?.(exhibit.id)}
+            >
+              Inspect evaluation exhibit ({exhibit.id})
+            </button>
+          ))}
+        </div>
+      </div>
+    )}
+    <TranscriptV2Disclosure
+      session={session}
+      activeTranscript={activeTranscript}
+      onSelectTranscript={onSelectTranscript}
+    />
     {hasChatNotation ? <div className="transcript-view-controls"><label className="follow-control"><input type="checkbox" checked={showNotation} aria-describedby="transcript-notation-help" onChange={event => {
       setShowNotation(event.target.checked);
       trackArchiveEvent('notation_toggle', { recordingId: session.id, origin, enabled: event.target.checked });
-    }} />Show linguistic notation</label><p id="transcript-notation-help" className="small muted">Displays stored CHAT codes and notes without altering source files.</p>{effectiveShowNotation && <p className="small muted">Linked symbols search matching passages across all transcripts.</p>}</div> : <p className="small muted transcript-view-controls">Local AI draft displayed as generated (no CHAT notation layer).</p>}
+    }} />Show linguistic notation</label><p id="transcript-notation-help" className="small muted">Displays stored CHAT codes and notes without altering source files.</p>{effectiveShowNotation && <p className="small muted">Linked symbols search matching passages across all transcripts.</p>}</div> : activeTranscript.generation === 'v2' ? <p className="small muted transcript-view-controls">Minimal CHAT spoken forms only (<code>xxx</code>, <code>@c</code>, no analysis tiers).</p> : <p className="small muted transcript-view-controls">Local AI draft displayed as generated (no CHAT notation layer).</p>}
     <div className="transcript-search field"><label htmlFor="transcript-query">Find within this transcript</label><div className="search-input"><Search size={18} aria-hidden="true" /><input id="transcript-query" type="search" value={query} onChange={event => { findEdited.current = true; setQuery(event.target.value); }} placeholder="A word, name, or phrase" autoComplete="off" spellCheck={false} aria-describedby="transcript-search-help" /></div><p id="transcript-search-help" className="small muted">Searches displayed text and speaker labels.</p></div>
     <p className="small muted" role="status">{activeQuery.trim() ? `${results.length.toLocaleString()} matching ${results.length === 1 ? 'passage' : 'passages'}` : `${passages.length.toLocaleString()} transcript ${passages.length === 1 ? 'passage' : 'passages'}`}</p>
     <p className="small muted transcript-live-status" role="status" aria-live="polite" aria-atomic="true">{message}</p>
@@ -528,6 +730,8 @@ function Transcript({
       {visibleRows.map(({ passage, index, text, links }) => {
         const passageNumber = index + 1;
         const isCopied = copiedPassage === passageNumber;
+        const isAiSpeaker = isPassageAiSpeaker(passage, activeTranscript);
+        const isAbstention = isAiSpeaker && isAiSpeakerAbstention(passage.speaker);
         const anchorParams = new URLSearchParams();
         anchorParams.set('transcript', activeTranscript.id);
         if (currentFrom) anchorParams.set('from', currentFrom);
@@ -558,16 +762,38 @@ function Transcript({
                 <span className="small muted transcript-timestamp">{timeLabel(passage.start)}</span>
               )}
             </div>
-            <p className="transcript-text">
-              {passage.speaker && <span className="speaker">{passage.speaker}: </span>}
-              <TranscriptText
-                sessionId={session.id}
-                origin={origin}
-                text={text}
-                query={activeQuery}
-                links={links}
-              />
-            </p>
+            {isAiSpeaker ? (
+              <div className="transcript-utterance">
+                <p className="transcript-speaker-ai">
+                  <span className={`speaker-ai-tag${isAbstention ? ' is-abstention' : ''}`}>
+                    {passage.speaker}
+                  </span>
+                  {isAbstention && (
+                    <span className="sr-only"> (attribution abstention)</span>
+                  )}
+                </p>
+                <p className="transcript-text">
+                  <TranscriptText
+                    sessionId={session.id}
+                    origin={origin}
+                    text={text}
+                    query={activeQuery}
+                    links={links}
+                  />
+                </p>
+              </div>
+            ) : (
+              <p className="transcript-text">
+                {passage.speaker && <span className="speaker">{passage.speaker}: </span>}
+                <TranscriptText
+                  sessionId={session.id}
+                  origin={origin}
+                  text={text}
+                  query={activeQuery}
+                  links={links}
+                />
+              </p>
+            )}
             <div className="passage-actions">
               <button
                 type="button"

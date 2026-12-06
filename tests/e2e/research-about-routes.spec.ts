@@ -320,12 +320,12 @@ test('/about renders live request-time counts, all required methods sections, #i
 
   // Live counts read from synthetic fixture archive at request time
   const about = page.locator('article.about-page');
-  await expect(about).toContainText('5 sessions');
+  await expect(about).toContainText('7 sessions');
   await expect(about).toContainText('3 original recordings');
   await expect(about).toContainText('1 labelled MP3 listening copy');
-  await expect(about).toContainText('2 archived research sessions');
+  await expect(about).toContainText('3 archived research sessions');
   await expect(about).toContainText('1 TalkBank AI draft');
-  await expect(about).toContainText('2 local AI drafts');
+  await expect(about).toContainText('3 local AI drafts');
 
   // All required AC #2 sections are present
   await expect(page.locator('#transcript-origins')).toBeVisible();
@@ -615,7 +615,7 @@ test('reading layout puts sidebar beside 68ch column on desktop and below title 
 
   const aboutTocNav = page.locator('article.about-page > .reading-sidebar').getByRole('navigation', { name: 'On this page' });
   await expect(aboutTocNav).toBeVisible();
-  await expect(aboutTocNav.locator('ul li a')).toHaveCount(7);
+  await expect(aboutTocNav.locator('ul li a')).toHaveCount(8);
 
   // Clicking #inferred-ages and #how-to-cite scrolls cleanly into view with scroll-margin-top
   for (const anchor of ['#inferred-ages', '#how-to-cite']) {

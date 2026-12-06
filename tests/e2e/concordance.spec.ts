@@ -178,7 +178,7 @@ test('concordance explains why empty queries are unavailable, excludes guide-onl
   // Switch to Details view works directly from the empty-query guidance and moves focus to results heading
   await page.getByRole('button', { name: 'Switch to Details view' }).click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(page.locator('.results-toolbar h2')).toHaveText('5 sessions');
+  await expect(page.locator('.results-toolbar h2')).toHaveText('7 sessions');
   await expect(page.locator('.results-toolbar h2')).toBeFocused();
 
   // Browser Back returns to empty concordance view

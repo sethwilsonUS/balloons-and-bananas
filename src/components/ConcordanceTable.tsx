@@ -3,6 +3,7 @@
 import { trackArchiveEvent } from '../lib/analytics';
 import { buildSessionHrefFromSearch } from '../lib/search-params';
 import { formatTranscriptAttribution } from '../lib/sessions';
+import { isAiSpeakerAbstention, isAiSpeakerDisplayLabel } from '../lib/v2-disclosures';
 import type { ConcordanceResponse, TranscriptOrigin } from '../lib/types';
 import SessionAge from './SessionAge';
 
@@ -121,7 +122,17 @@ export default function ConcordanceTable({
                   )}
                 </td>
                 <td className="concordance-speaker-cell">
-                  {row.speaker ? row.speaker : <span className="muted">Unidentified</span>}
+                  {row.speaker ? (
+                    isAiSpeakerDisplayLabel(row.speaker) ? (
+                      <span className={`speaker-ai-tag speaker-ai-tag--inline${isAiSpeakerAbstention(row.speaker) ? ' is-abstention' : ''}`}>
+                        {row.speaker}
+                      </span>
+                    ) : (
+                      row.speaker
+                    )
+                  ) : (
+                    <span className="muted">Unidentified</span>
+                  )}
                 </td>
                 <td className="concordance-left">
                   {row.leftContext ? (

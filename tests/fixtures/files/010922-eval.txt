@@ -1,0 +1,17 @@
+The Seth Tapes — v2 Evaluated AI Reading Copy (010922)
+================================================================
+EVALUATED AI TRANSCRIPT (collection AI draft, generation v2): Unreviewed machine transcription and AI speaker attribution (ADR 0004). Never verified as human gold text.
+Source recording: audio/0wav/010922.wav
+Transcript origin: collection AI draft | Generation: v2 | Role: evaluation
+Inferred age (from filename): 1;09.22
+Age-range status: Inside measured age range (<= 2;01.03); still unreviewed evaluated AI.
+Model: openai/whisper-large-v3 @ synthetic-rev-001 (fine_tuned)
+Provenance: settings_hash=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | run_commit=0000000
+Evaluation exhibit (ADR 0014): locked-test-set transcript beside archived research; never default.
+
+TRANSCRIPT
+----------------------------------------------------------------
+[1] 00:00:00.000-00:00:03.000 | Child (AI label): wind the tin carousel!
+[2] 00:00:03.000-00:00:07.000 | Father (AI label): count the painted horses with me.
+[3] 00:00:07.000-00:00:10.000 | Other speaker (AI label): hear the music box chime?
+[4] 00:00:10.000-00:00:12.000 | Unknown speaker: xxx copper rattle@c.

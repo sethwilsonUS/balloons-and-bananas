@@ -2,6 +2,68 @@ import type { LinguisticMarkerId, LinguisticSpeaker } from './linguistic-markers
 
 export type TranscriptOrigin = 'archived_research' | 'talkbank_ai_draft' | 'local_ai_draft';
 export type TranscriptRole = 'source' | 'primary' | 'comparison' | 'evaluation';
+export type PassageSpeakerKind = 'source' | 'ai';
+export type AiSpeakerDisplayLabel =
+  | 'Child · AI label'
+  | 'Father · AI label'
+  | 'Other speaker · AI label'
+  | 'Unknown speaker';
+export type V2ModelKind = 'base' | 'fine_tuned';
+
+export interface TranscriptAccuracyInterval {
+  estimate: number;
+  ci95: [number, number];
+}
+
+export interface TranscriptAccuracyMetrics {
+  sourceSplit: string;
+  gateReportPath: string | null;
+  wer: TranscriptAccuracyInterval;
+  cer: TranscriptAccuracyInterval;
+  speakerPrecision: {
+    Child: TranscriptAccuracyInterval;
+    Father: TranscriptAccuracyInterval;
+  };
+  utteranceTimingF1: TranscriptAccuracyInterval & {
+    toleranceMs: number;
+  };
+}
+
+export interface TranscriptModelAgreement {
+  status: string;
+  comparisonAvailable: boolean;
+  comparisonKind: string | null;
+  comparisonTranscriptId: string | null;
+  wordAgreement: number | null;
+  characterAgreement: number | null;
+  utteranceCountRatio: number | null;
+  note: string;
+}
+
+export interface TranscriptEvaluationExhibit {
+  isEvaluationExhibit: true;
+  neverDefault: true;
+  lockedTestDay: string;
+  archivedTranscriptPath: string;
+}
+
+export interface TranscriptV2Metadata {
+  reviewStatus: 'unreviewed_evaluated_ai';
+  modelKind: V2ModelKind;
+  hfRepo: string;
+  modelRevision: string;
+  adapterRevision: string | null;
+  inferredAge: string | null;
+  insideMeasuredAgeRange: boolean;
+  measuredAgeMin: string;
+  measuredAgeMax: string;
+  ageRangeDisclosure: string;
+  baseModelXxxCaveat: string | null;
+  accuracy: TranscriptAccuracyMetrics | null;
+  modelAgreement: TranscriptModelAgreement | null;
+  evaluationExhibit: TranscriptEvaluationExhibit | null;
+}
+
 export interface Recording {
   id: string;
   name: string;
@@ -15,7 +77,13 @@ export interface Recording {
 }
 export interface SourceFile { id: string; name: string; format: string; label: string }
 export interface Moment { title: string; description: string; start: number | null; end: number | null; locator: string }
-export interface Passage { text: string; start?: number | null; end?: number | null; speaker?: string }
+export interface Passage {
+  text: string;
+  start?: number | null;
+  end?: number | null;
+  speaker?: string;
+  speakerKind?: PassageSpeakerKind;
+}
 export interface SessionTranscript {
   id: string;
   transcriptOrigin: TranscriptOrigin;
@@ -25,6 +93,7 @@ export interface SessionTranscript {
   sources: SourceFile[];
   passages: Passage[];
   sourceSha256: string;
+  v2?: TranscriptV2Metadata;
 }
 export type SearchSort = 'age-asc' | 'age-desc' | 'relevance';
 export interface Session {

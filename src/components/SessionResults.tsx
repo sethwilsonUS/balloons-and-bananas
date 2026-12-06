@@ -4,6 +4,7 @@ import { linguisticMarkers, type LinguisticSpeaker } from '../lib/linguistic-mar
 import { shortOverview, visibleExcerpt, type SessionView } from '../lib/results-view';
 import { buildSessionHrefFromSearch } from '../lib/search-params';
 import { formatTranscriptAttribution, formatTranscriptOriginBadge } from '../lib/sessions';
+import { isAiSpeakerAbstention, isAiSpeakerDisplayLabel } from '../lib/v2-disclosures';
 import { getSessionAudioStatus } from '../lib/sessions-browse';
 import type { LinguisticEvidence, SearchResult, TranscriptOrigin, TranscriptRole, TranscriptSearchHit } from '../lib/types';
 import { timeLabel } from './api';
@@ -116,7 +117,20 @@ function MatchingPassages({
             <li key={example.passageIndex}>
               <p className="small muted linguistic-example-locator">
                 Passage {passageNumber}
-                {example.speaker ? ` · ${example.speaker}` : ' · Speaker unidentified'}
+                {example.speaker ? (
+                  isAiSpeakerDisplayLabel(example.speaker) ? (
+                    <>
+                      {' · '}
+                      <span className={`speaker-ai-tag speaker-ai-tag--inline${isAiSpeakerAbstention(example.speaker) ? ' is-abstention' : ''}`}>
+                        {example.speaker}
+                      </span>
+                    </>
+                  ) : (
+                    ` · ${example.speaker}`
+                  )
+                ) : (
+                  ' · Speaker unidentified'
+                )}
                 {typeof example.start === 'number' && Number.isFinite(example.start) && example.start >= 0 ? ` · ${timeLabel(example.start)}` : ''}
               </p>
               <blockquote><p>{example.text}</p></blockquote>

@@ -81,7 +81,7 @@ test('parseStoredArchiveData maps unchanged stored archive.json v1 keys into glo
   const data = parseStoredArchiveData(raw);
   assert.equal(data.version, 1);
   assert.equal(data.sessions.length, (raw.entries as unknown[]).length);
-  assert.equal(data.sessions.length, 5);
+  assert.equal(data.sessions.length, 7);
 
   const submarine = data.sessions.find(session => session.id === 'fixture-020110-submarine');
   assert.ok(submarine);
@@ -125,12 +125,12 @@ test('parseStoredArchiveData maps unchanged stored archive.json v1 keys into glo
 
   const summary = buildCatalog(data);
   assert.deepEqual(summary.counts, {
-    sessions: 5,
+    sessions: 7,
     recordings: 3,
-    moments: 7,
-    original: 2,
+    moments: 9,
+    original: 3,
     talkbankAi: 1,
-    localAi: 2,
+    localAi: 3,
   });
 });
 
@@ -260,6 +260,53 @@ test('parseStoredArchiveData rejects malformed stored payloads and incomplete se
     { version: 1, generatedAt: '', entries: [], documents: [{ id: 'd1', title: 't', description: 'd', category: 'bad', assets: [] }], assets: {} },
     { version: 1, generatedAt: '', entries: [], documents: [], assets: { a1: { pathname: 'p', name: 'n', contentType: 't', bytes: 'bad', sha256: 's' } } },
     { version: 1, generatedAt: '', entries: [], documents: [], assets: null },
+    // Ticket 56: evaluation transcript cannot be marked isDefault, nor exist without archived_research
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript(),
+        validStoredTranscript({ id: 'v2-eval', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'evaluation', isDefault: true }),
+      ],
+      defaultTranscriptId: 'archived-research',
+      originalTranscriptId: 'archived-research',
+    })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v1', transcriptOrigin: 'local_ai_draft', generation: 'v1', role: 'primary' }),
+        validStoredTranscript({ id: 'v2-eval', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'evaluation' }),
+      ],
+      defaultTranscriptId: 'v1',
+      originalTranscriptId: 'v1',
+    })]),
+    // Ticket 56: generation 'v2' must carry v2 metadata
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v2-primary', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary' }),
+      ],
+      defaultTranscriptId: 'v2-primary',
+      originalTranscriptId: 'v2-primary',
+    })]),
+    // Ticket 56: source participant codes are refused on v2 AI transcripts, and v1 rejects speakers
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v2-primary', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary', passages: [{ text: 'hi', speaker: 'CHI' }] }),
+      ],
+      defaultTranscriptId: 'v2-primary',
+      originalTranscriptId: 'v2-primary',
+    })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v2-primary', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary', passages: [{ text: 'hi', speaker: 'Child (CHI, target child)' }] }),
+      ],
+      defaultTranscriptId: 'v2-primary',
+      originalTranscriptId: 'v2-primary',
+    })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v1', transcriptOrigin: 'local_ai_draft', generation: 'v1', role: 'primary', passages: [{ text: 'hi', speaker: 'Child · AI label' }] }),
+      ],
+      defaultTranscriptId: 'v1',
+      originalTranscriptId: 'v1',
+    })]),
   ]) {
     assert.throws(() => parseStoredArchiveData(invalid), /Archive format mismatch/);
   }
@@ -280,7 +327,23 @@ test('parseStoredArchiveData accepts multi-transcript sessions and derives fallb
     generation: 'v2',
     role: 'primary',
     sourceName: 'transcripts-v2/020912-v2.cha',
-    passages: [{ text: 'v2 text' }],
+    passages: [{ text: 'v2 text', speaker: 'Child · AI label', speakerKind: 'ai' }],
+    v2: {
+      reviewStatus: 'unreviewed_evaluated_ai',
+      modelKind: 'base',
+      hfRepo: 'openai/whisper-large-v3',
+      modelRevision: 'synthetic-rev-001',
+      adapterRevision: null,
+      inferredAge: '2;09.12',
+      insideMeasuredAgeRange: false,
+      measuredAgeMin: '1;03.27',
+      measuredAgeMax: '2;01.03',
+      ageRangeDisclosure: 'Outside measured age range (1;03.27–2;01.03); accuracy not measured at this age.',
+      baseModelXxxCaveat: 'Base model cannot emit xxx or @c; absence of xxx never implies intelligible speech.',
+      accuracy: null,
+      modelAgreement: null,
+      evaluationExhibit: null,
+    },
   });
   const parsed = parseStoredArchiveData({
     version: 1,
@@ -303,8 +366,28 @@ test('parseStoredArchiveData accepts multi-transcript sessions and derives fallb
   const session = parsed.sessions[0];
   assert.equal(session.slug, '020912');
   assert.equal(session.sourceName, 'transcripts-v2/020912-v2.cha');
-  assert.deepEqual(session.transcript, [{ text: 'v2 text' }]);
+  assert.deepEqual(session.transcript, [{ text: 'v2 text', speaker: 'Child · AI label', speakerKind: 'ai' }]);
   assert.equal(session.transcripts.length, 2);
   assert.equal(session.defaultTranscriptId, 'v2-primary');
   assert.equal(session.originalTranscriptId, 'v1');
+
+  // Mismatched session age vs v2 inferredAge must fail closed
+  assert.throws(
+    () => parseStoredArchiveData({
+      version: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      entries: [validMultiTranscriptSession({
+        id: 'local-010514',
+        slug: '010514',
+        ages: [],
+        inferredAge: '1;05.14',
+        transcripts: [v2],
+        defaultTranscriptId: 'v2-primary',
+        originalTranscriptId: 'v2-primary',
+      })],
+      documents: [],
+      assets: {},
+    }),
+    /Archive format mismatch/,
+  );
 });

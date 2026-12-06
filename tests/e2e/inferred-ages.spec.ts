@@ -48,7 +48,9 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
   // even though Cardboard observatory has a calendar date.
   const cardHeadings = page.locator('.session-card h3 a');
   await expect(cardHeadings).toHaveText([
+    'Paper kite and cotton twine',
     'Blue locomotive and wooden bridge',
+    'Tin carousel and painted horses',
     'Yellow submarine in the courtyard',
     'Paper lighthouse and harbor bells',
     'Paper pinwheel on the balcony',
@@ -56,12 +58,12 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
   ]);
 
   // Source ages render without "(inferred from filename)".
-  const locomotiveMeta = page.locator('.session-card').nth(0).locator('.session-meta');
+  const locomotiveMeta = page.locator('.session-card').nth(1).locator('.session-meta');
   await expect(locomotiveMeta).toContainText('Age 1 year, 8 months, 15 days');
   await expect(locomotiveMeta).not.toContainText('inferred from filename');
 
   // Inferred age renders with italicized "(inferred from filename)" link to /about#inferred-ages and no nested interactive links.
-  const lighthouseMeta = page.locator('.session-card').nth(2).locator('.session-meta');
+  const lighthouseMeta = page.locator('.session-card').nth(4).locator('.session-meta');
   await expect(lighthouseMeta).toContainText('Age 2 years, 6 months, 4 days (inferred from filename)');
   const inferredLink = lighthouseMeta.getByRole('link', { name: /\(inferred from filename\)/i });
   await expect(inferredLink).toBeVisible();
@@ -73,7 +75,7 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
 
   // List view also displays the labelled inferred age link cleanly.
   await page.getByRole('button', { name: 'List', exact: true }).click();
-  const listLighthouseMeta = page.locator('.session-list-row').nth(2).locator('.session-meta');
+  const listLighthouseMeta = page.locator('.session-list-row').nth(4).locator('.session-meta');
   await expect(listLighthouseMeta).toContainText('Age 2 years, 6 months, 4 days (inferred from filename)');
   await expect(listLighthouseMeta.getByRole('link', { name: /\(inferred from filename\)/i })).toBeVisible();
   await page.getByRole('button', { name: 'Details', exact: true }).click();
@@ -86,7 +88,9 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
     'Paper pinwheel on the balcony',
     'Paper lighthouse and harbor bells',
     'Yellow submarine in the courtyard',
+    'Tin carousel and painted horses',
     'Blue locomotive and wooden bridge',
+    'Paper kite and cotton twine',
     'Cardboard observatory without audio',
   ]);
 
@@ -111,7 +115,9 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
   await page.getByRole('button', { name: /Clear filters/i }).click();
   await expect(sortSelect).toHaveValue('age-asc');
   await expect(cardHeadings).toHaveText([
+    'Paper kite and cotton twine',
     'Blue locomotive and wooden bridge',
+    'Tin carousel and painted horses',
     'Yellow submarine in the courtyard',
     'Paper lighthouse and harbor bells',
     'Paper pinwheel on the balcony',
@@ -119,7 +125,7 @@ test('sessions default to Age, youngest first with labelled inferred ages, suppo
   ]);
 
   // Activating the "(inferred from filename)" link via keyboard opens /about#inferred-ages.
-  const resultsInferredLink = page.locator('.session-card').nth(2).getByRole('link', { name: /\(inferred from filename\)/i });
+  const resultsInferredLink = page.locator('.session-card').nth(4).getByRole('link', { name: /\(inferred from filename\)/i });
   await resultsInferredLink.focus();
   await expect(resultsInferredLink).toBeFocused();
   await page.keyboard.press('Enter');
@@ -182,7 +188,9 @@ test('/api/search rejects legacy and invalid sort values with 400', async ({ req
     'fixture-020912-pinwheel',
     'fixture-020604-lighthouse',
     'fixture-020110-submarine',
+    'fixture-010922-carousel',
     'fixture-010815-locomotive',
+    'fixture-010514-kite',
     'fixture-011103-observatory',
   ]);
   expect(body.results[0].session.ages).toEqual([]);
