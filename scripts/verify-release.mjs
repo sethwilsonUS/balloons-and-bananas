@@ -73,11 +73,25 @@ async function main() {
       passages: entry.transcript || [],
     };
   };
-  const sessionSlug = entry => entry.slug || (
-    defaultTranscript(entry).sourceName === 'transcripts-ai/0extra/82-supp/011119d.json'
-      ? '011119d-82-supp'
-      : defaultTranscript(entry).sourceName.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase()
-  );
+  const originalTranscript = entry => {
+    if (Array.isArray(entry.transcripts) && entry.transcripts.length > 0) {
+      return entry.transcripts.find(transcript => transcript.id === entry.originalTranscriptId) || entry.transcripts[0];
+    }
+    return {
+      transcriptOrigin: entry.origin,
+      sourceName: entry.sourceName,
+      sources: entry.sources || [],
+      passages: entry.transcript || [],
+    };
+  };
+  const sessionSlug = entry => {
+    const slugSource = entry.sourceName || originalTranscript(entry).sourceName;
+    return entry.slug || (
+      slugSource === 'transcripts-ai/0extra/82-supp/011119d.json'
+        ? '011119d-82-supp'
+        : slugSource.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').toLowerCase()
+    );
+  };
   const localSlugs = data.entries.map(sessionSlug);
   check(new Set(localSlugs).size === data.entries.length, 'local_unique_session_slugs');
   check(excluded.every(id => !data.documents.some(document => document.id === id)), 'local_personal_briefs_excluded');

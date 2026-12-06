@@ -98,7 +98,7 @@ try {
     const last = await response.json();
     verify(response.status === 200 && last.page === first.pages, 'oversized page clamps to last');
     verify(last.results.length === first.total - (first.pages - 1) * pageSize, 'complete final page');
-    verify([...first.results, ...second.results, ...last.results].every(row => !('transcript' in row.session) && defaultTranscript(byId.get(row.session.id))?.transcriptOrigin === row.session.origin), 'pagination preserves source labels and private projection');
+    verify([...first.results, ...second.results, ...last.results].every(row => !('transcript' in row.session) && !('transcripts' in row.session) && !('defaultTranscriptId' in row.session) && !('originalTranscriptId' in row.session) && defaultTranscript(byId.get(row.session.id))?.transcriptOrigin === row.session.origin), 'pagination preserves source labels and private projection');
   }
   verify(firstPages[18].every((id, index) => firstPages[36][index] === id), 'switching density preserves ordering');
   response = await call({ pageSize: 18, page: 2, sort: 'age-asc' });
@@ -127,7 +127,7 @@ try {
       const original = byId.get(row.session.id);
       verify(Boolean(original), 'known source');
       const originalTranscript = defaultTranscript(original);
-      verify(!('transcript' in row.session), 'no full transcript in search card');
+      verify(!('transcript' in row.session) && !('transcripts' in row.session) && !('defaultTranscriptId' in row.session) && !('originalTranscriptId' in row.session), 'no full transcript in search card');
       const evidence = row.linguisticEvidence;
       verify(evidence?.marker === marker && evidence.count > 0, 'matching evidence');
       verify(evidence.examples.length > 0 && evidence.examples.length <= 3, 'bounded examples');

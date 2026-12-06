@@ -220,11 +220,9 @@ function parseSessionTranscript(raw: unknown): SessionTranscript | null {
   ) {
     return null;
   }
-  if (
-    raw.generation !== undefined
-    && raw.generation !== null
-    && (typeof raw.generation !== 'string' || !raw.generation.trim())
-  ) {
+  if (raw.transcriptOrigin === 'local_ai_draft') {
+    if (typeof raw.generation !== 'string' || !raw.generation.trim()) return null;
+  } else if (raw.generation !== undefined && raw.generation !== null) {
     return null;
   }
   const sources = parseSourceFileArray(raw.sources);
@@ -233,7 +231,9 @@ function parseSessionTranscript(raw: unknown): SessionTranscript | null {
   return {
     id: raw.id,
     transcriptOrigin: raw.transcriptOrigin,
-    generation: typeof raw.generation === 'string' ? raw.generation.trim() : null,
+    generation: raw.transcriptOrigin === 'local_ai_draft' && typeof raw.generation === 'string'
+      ? raw.generation.trim()
+      : null,
     role: raw.role,
     sourceName: raw.sourceName,
     sources,
@@ -371,12 +371,21 @@ function mapStoredSession(raw: unknown): { session: Session; explicitSlug: boole
     if (!resolvedDefault || !resolvedOriginal) {
       throw new Error('Archive format mismatch');
     }
+    if (resolvedDefault.role === 'comparison' || resolvedDefault.role === 'evaluation') {
+      throw new Error('Archive format mismatch');
+    }
+    if (
+      parsedTranscripts.some(transcript => transcript.transcriptOrigin === 'archived_research')
+      && resolvedDefault.transcriptOrigin !== 'archived_research'
+    ) {
+      throw new Error('Archive format mismatch');
+    }
     transcripts = parsedTranscripts;
     defaultTranscriptId = raw.defaultTranscriptId;
     originalTranscriptId = raw.originalTranscriptId;
     defaultTranscript = resolvedDefault;
     originalTranscript = resolvedOriginal;
-    sessionSourceName = typeof raw.sourceName === 'string' ? raw.sourceName : defaultTranscript.sourceName;
+    sessionSourceName = defaultTranscript.sourceName;
     slugSourceName = typeof raw.sourceName === 'string' ? raw.sourceName : originalTranscript.sourceName;
   } else {
     if ('defaultTranscriptId' in raw || 'originalTranscriptId' in raw) {

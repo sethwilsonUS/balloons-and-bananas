@@ -236,6 +236,19 @@ test('parseStoredArchiveData rejects malformed stored payloads and incomplete se
     wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ generation: '' })] })]),
     wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ generation: '   ' })] })]),
     wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ generation: 2 })] })]),
+    wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ generation: 'v1' })] })]),
+    wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ transcriptOrigin: 'talkbank_ai_draft', generation: 'v1' })] })]),
+    wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ id: 'v1', transcriptOrigin: 'local_ai_draft', generation: null, role: 'primary' })], defaultTranscriptId: 'v1', originalTranscriptId: 'v1' })]),
+    wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ id: 'v1', transcriptOrigin: 'local_ai_draft', generation: 'v1', role: 'comparison' })], defaultTranscriptId: 'v1', originalTranscriptId: 'v1' })]),
+    wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ id: 'v2-eval', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'evaluation' })], defaultTranscriptId: 'v2-eval', originalTranscriptId: 'v2-eval' })]),
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript(),
+        validStoredTranscript({ id: 'v2-eval', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary' }),
+      ],
+      defaultTranscriptId: 'v2-eval',
+      originalTranscriptId: 'archived-research',
+    })]),
     wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ id: '   ' })] })]),
     wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ sourceName: undefined })] })]),
     wrap([validMultiTranscriptSession({ transcripts: [validStoredTranscript({ sources: null })] })]),
@@ -272,6 +285,7 @@ test('parseStoredArchiveData accepts multi-transcript sessions and derives fallb
     entries: [validMultiTranscriptSession({
       id: 'local-020912',
       slug: undefined,
+      sourceName: 'transcripts-ai/020912.json',
       ages: [],
       inferredAge: '2;09.12',
       transcripts: [v1, v2],

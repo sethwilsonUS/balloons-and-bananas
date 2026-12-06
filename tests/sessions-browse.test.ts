@@ -113,6 +113,9 @@ test('toSessionBrowseItem projects lightweight browse fields and omits transcrip
   }));
   assert.equal(withMp3.audioStatus, 'mp3');
   assert.equal('transcript' in withMp3, false);
+  assert.equal('transcripts' in withMp3, false);
+  assert.equal('defaultTranscriptId' in withMp3, false);
+  assert.equal('originalTranscriptId' in withMp3, false);
   assert.equal('moments' in withMp3, false);
   assert.equal('sources' in withMp3, false);
 

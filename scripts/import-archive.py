@@ -210,6 +210,84 @@ def resolve_session_slugs(units: list[dict]) -> dict[str, str]:
     return slugs_by_unit
 
 
+def group_source_units_by_session(units: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Group source units by ``session_id`` (preserving order); ungrouped units stay singletons."""
+    groups: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for unit in units:
+        session_id = unit.get('session_id') or None
+        key = f'session:{session_id}' if session_id is not None else f'unit:{unit["unit_id"]}'
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(unit)
+    return [(key, groups[key]) for key in order]
+
+
+def _generation_sort_key(generation: str | None) -> tuple[int, str]:
+    if not generation:
+        return (0, '')
+    match = re.fullmatch(r'v?(\d+)', generation.strip().lower())
+    return (int(match.group(1)), generation) if match else (0, generation)
+
+
+def assemble_session_entries(unit_records: list[tuple[dict, dict, dict]]) -> list[dict]:
+    """Combine grouped ``(unit, session_base, transcript_record)`` items into session entries."""
+    grouped: dict[str, list[tuple[dict, dict, dict]]] = {}
+    order: list[str] = []
+    for unit, session_base, transcript_record in unit_records:
+        session_id = unit.get('session_id') or None
+        key = f'session:{session_id}' if session_id is not None else f'unit:{unit["unit_id"]}'
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append((unit, session_base, transcript_record))
+
+    entries: list[dict] = []
+    for key in order:
+        items = grouped[key]
+        if len(items) == 1:
+            _unit, session_base, transcript_record = items[0]
+            entry = {
+                **session_base,
+                'transcripts': [transcript_record],
+                'defaultTranscriptId': transcript_record['id'],
+                'originalTranscriptId': transcript_record['id'],
+            }
+            validate_session_transcripts(entry)
+            entries.append(entry)
+            continue
+
+        transcripts = [record for _u, _b, record in items]
+        original_item = next((item for item in items if item[0].get('is_original')), items[0])
+        archived_item = next((item for item in items if item[2]['transcriptOrigin'] == 'archived_research'), None)
+        if archived_item is not None:
+            default_item = archived_item
+        else:
+            eligible = [item for item in items if item[2]['role'] not in ('comparison', 'evaluation')]
+            primaries = [item for item in eligible if item[2]['role'] == 'primary']
+            pool = primaries or eligible
+            if not pool:
+                raise SystemExit(f'Session {key} has no eligible default transcript')
+            default_item = max(pool, key=lambda item: _generation_sort_key(item[2].get('generation')))
+
+        base = dict(default_item[1])
+        if items[0][0].get('session_id'):
+            sid = entry_id(items[0][0]['session_id'])
+            base['id'] = sid
+            base['legacyId'] = sid
+        base['slug'] = original_item[1]['slug']
+        entry = {
+            **base,
+            'transcripts': transcripts,
+            'defaultTranscriptId': default_item[2]['id'],
+            'originalTranscriptId': original_item[2]['id'],
+        }
+        validate_session_transcripts(entry)
+        entries.append(entry)
+    return entries
+
+
 def default_transcript_metadata(origin: str) -> tuple[str, str | None, str]:
     if origin not in TRANSCRIPT_DEFAULTS_BY_ORIGIN:
         raise ValueError(f'Unsupported transcript origin: {origin!r}')
@@ -235,8 +313,12 @@ def build_session_transcript(
         raise SystemExit(f'Invalid transcript ID {resolved_id!r}')
     if resolved_role not in VALID_TRANSCRIPT_ROLES:
         raise ValueError(f'Unsupported transcript role: {resolved_role!r}')
-    if resolved_generation is not None and (not isinstance(resolved_generation, str) or not resolved_generation.strip()):
-        raise ValueError(f'Invalid transcript generation: {resolved_generation!r}')
+    if origin == 'local_ai_draft':
+        if not isinstance(resolved_generation, str) or not resolved_generation.strip():
+            raise ValueError(f'local_ai_draft transcript requires a non-empty generation: {resolved_generation!r}')
+        resolved_generation = resolved_generation.strip()
+    elif resolved_generation is not None:
+        raise ValueError(f'{origin} transcript must not set generation: {resolved_generation!r}')
     return {
         'id': resolved_id,
         'transcriptOrigin': origin,
@@ -264,29 +346,44 @@ def validate_session_transcripts(entry: dict) -> None:
     transcripts = entry.get('transcripts')
     if not isinstance(transcripts, list) or not transcripts:
         raise SystemExit(f'Session {entry.get("id", "<unknown>")} must hold at least one transcript')
-    seen_ids: set[str] = set()
+    by_id: dict[str, dict] = {}
     for transcript in transcripts:
         tid = transcript.get('id')
         if not isinstance(tid, str) or not SLUG_RE.match(tid):
             raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcript id {tid!r}')
-        if tid in seen_ids:
+        if tid in by_id:
             raise SystemExit(f'Session {entry.get("id", "<unknown>")} has duplicate transcript id {tid!r}')
-        seen_ids.add(tid)
-        if transcript.get('transcriptOrigin') not in VALID_TRANSCRIPT_ORIGINS:
-            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcriptOrigin {transcript.get("transcriptOrigin")!r}')
+        origin = transcript.get('transcriptOrigin')
+        if origin not in VALID_TRANSCRIPT_ORIGINS:
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcriptOrigin {origin!r}')
         if transcript.get('role') not in VALID_TRANSCRIPT_ROLES:
             raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcript role {transcript.get("role")!r}')
         gen = transcript.get('generation')
-        if gen is not None and (not isinstance(gen, str) or not gen.strip()):
-            raise SystemExit(f'Session {entry.get("id", "<unknown>")} has invalid transcript generation {gen!r}')
+        if origin == 'local_ai_draft':
+            if not isinstance(gen, str) or not gen.strip():
+                raise SystemExit(f'Session {entry.get("id", "<unknown>")} local_ai_draft transcript {tid!r} requires a non-empty generation')
+        elif gen is not None:
+            raise SystemExit(f'Session {entry.get("id", "<unknown>")} {origin} transcript {tid!r} must have generation=None')
         if not isinstance(transcript.get('sourceName'), str) or not transcript.get('sourceName'):
             raise SystemExit(f'Session {entry.get("id", "<unknown>")} transcript {tid!r} lacks sourceName')
         if not isinstance(transcript.get('sourceSha256'), str):
             raise SystemExit(f'Session {entry.get("id", "<unknown>")} transcript {tid!r} lacks sourceSha256')
-    if entry.get('defaultTranscriptId') not in seen_ids:
-        raise SystemExit(f'Session {entry.get("id", "<unknown>")} has unknown defaultTranscriptId {entry.get("defaultTranscriptId")!r}')
-    if entry.get('originalTranscriptId') not in seen_ids:
-        raise SystemExit(f'Session {entry.get("id", "<unknown>")} has unknown originalTranscriptId {entry.get("originalTranscriptId")!r}')
+        by_id[tid] = transcript
+    default_id = entry.get('defaultTranscriptId')
+    original_id = entry.get('originalTranscriptId')
+    if default_id not in by_id:
+        raise SystemExit(f'Session {entry.get("id", "<unknown>")} has unknown defaultTranscriptId {default_id!r}')
+    if original_id not in by_id:
+        raise SystemExit(f'Session {entry.get("id", "<unknown>")} has unknown originalTranscriptId {original_id!r}')
+    default_transcript = by_id[default_id]
+    if default_transcript['role'] in ('comparison', 'evaluation'):
+        raise SystemExit(
+            f'Session {entry.get("id", "<unknown>")} defaultTranscriptId {default_id!r} cannot have role {default_transcript["role"]!r}'
+        )
+    if any(t['transcriptOrigin'] == 'archived_research' for t in transcripts) and default_transcript['transcriptOrigin'] != 'archived_research':
+        raise SystemExit(
+            f'Session {entry.get("id", "<unknown>")} must choose an archived_research transcript as defaultTranscriptId'
+        )
 
 
 def safe_basename(value: str) -> str:
@@ -559,7 +656,12 @@ def main() -> None:
     parser.add_argument('--output', type=Path, default=PROJECT / 'private-data')
     parser.add_argument('--hash-workers', type=int, default=4)
     parser.add_argument('--privacy-config', type=Path, default=DEFAULT_PRIVACY_CONFIG)
+    parser.add_argument('--catalog-pathname', default='archive/v2/archive.json')
     args = parser.parse_args()
+    if not args.catalog_pathname.startswith('archive/') or args.catalog_pathname.startswith('archive/v1/files/'):
+        raise SystemExit(f'Invalid --catalog-pathname {args.catalog_pathname!r}: must start with "archive/" and not collide with files')
+    if args.catalog_pathname == 'archive/v1/archive.json':
+        raise SystemExit('Refusing to overwrite legacy archive/v1/archive.json with ADR 0006 catalog')
     load_privacy_config(args.privacy_config.resolve())
     library, workspace, output = args.library.resolve(), args.workspace.resolve(), args.output.resolve()
     inventory_path = args.inventory or workspace / 'work/web-app/archive-file-inventory.json'
@@ -727,7 +829,7 @@ def main() -> None:
 
     with ThreadPoolExecutor(max_workers=max(1, min(args.hash_workers, 8))) as executor:
         hash_futures = executor.map(hash_asset, list(pending.items()))
-        entries = []
+        unit_records = []
         transcript_coverage_checks = []
         source_age_sessions = 0
         source_age_stem_matches = 0
@@ -802,19 +904,16 @@ def main() -> None:
                 passages=transcript,
                 source_sha256=unit['source_sha256_current'],
             )
-            entry = {
+            session_base = {
                 'id': legacy_id, 'slug': slugs_by_unit[unit['unit_id']], 'legacyId': legacy_id,
                 'title': authored['title'], 'overview': authored['overview'],
                 'topics': authored['topics'], 'dates': source_dates, 'ages': source_ages, 'inferredAge': inferred_age,
                 'audio': audio, 'preferredAudioId': audio_reference_ids[preferred] if preferred else None,
                 'moments': [{'title': m['title'], 'description': m['description'], 'start': finite(m.get('start_seconds')), 'end': finite(m.get('end_seconds')), 'locator': locator_text(m['source_locators'])} for m in authored['moments']],
                 'limits': limits, 'association': unit['association_basis'],
-                'transcripts': [transcript_record],
-                'defaultTranscriptId': transcript_record['id'],
-                'originalTranscriptId': transcript_record['id'],
             }
-            validate_session_transcripts(entry)
-            entries.append(entry)
+            unit_records.append((unit, session_base, transcript_record))
+        entries = assemble_session_entries(unit_records)
         for identifier, sha256, size in hash_futures:
             pending[identifier]['sha256'] = sha256
             pending[identifier]['bytes'] = size
@@ -915,7 +1014,7 @@ def main() -> None:
         raise ValueError('Transcript-segment count changed')
     atomic_json(catalog_path, data)
     catalog_sha, catalog_bytes = hash_file(catalog_path)
-    upload_plan = {'version': 1, 'generatedAt': generated_at, 'catalog': {'localPath': str(catalog_path), 'pathname': 'archive/v1/archive.json', 'contentType': 'application/json', 'bytes': catalog_bytes, 'sha256': catalog_sha}, 'assets': list(pending.values())}
+    upload_plan = {'version': 1, 'generatedAt': generated_at, 'catalog': {'localPath': str(catalog_path), 'pathname': args.catalog_pathname, 'contentType': 'application/json', 'bytes': catalog_bytes, 'sha256': catalog_sha}, 'assets': list(pending.values())}
     atomic_json(output / 'upload-plan.json', upload_plan)
     changed_documents = {item['id']: item for item in prior_removals.get('retainedDocumentAssetsToReplace', [])}
     if previous_data:

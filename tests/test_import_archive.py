@@ -289,6 +289,25 @@ class MultiTranscriptImporterTests(unittest.TestCase):
         self.assertEqual(local_v1['generation'], 'v1')
         self.assertEqual(local_v1['role'], 'primary')
 
+        with self.assertRaises(ValueError):
+            IMPORTER.build_session_transcript(
+                'archived_research',
+                source_name='transcripts/010626.cha',
+                sources=[],
+                passages=[{'text': 'hello .'}],
+                source_sha256='a' * 64,
+                generation='v1',
+            )
+        with self.assertRaises(ValueError):
+            IMPORTER.build_session_transcript(
+                'local_ai_draft',
+                source_name='transcripts-ai/020604.json',
+                sources=[],
+                passages=[{'text': 'hello .'}],
+                source_sha256='c' * 64,
+                generation='',
+            )
+
     def test_multiple_transcripts_on_one_session_do_not_collide_while_distinct_sessions_still_fail(self) -> None:
         units = [
             {'session_id': 'session-020604', 'unit_id': 'local/020604/v1', 'canonical_source': 'transcripts-ai/020604.json'},
@@ -300,6 +319,11 @@ class MultiTranscriptImporterTests(unittest.TestCase):
         self.assertEqual(resolved['local/020604/v2'], '020604')
         self.assertEqual(resolved['archive/010626'], '010626')
 
+        groups = IMPORTER.group_source_units_by_session(units)
+        self.assertEqual(len(groups), 2)
+        self.assertEqual(len(groups[0][1]), 2)
+        self.assertEqual(len(groups[1][1]), 1)
+
         with self.assertRaises(SystemExit) as ctx:
             IMPORTER.resolve_session_slugs([
                 {'session_id': 'session-a', 'unit_id': 'u1', 'canonical_source': 'transcripts/020604.cha'},
@@ -307,7 +331,53 @@ class MultiTranscriptImporterTests(unittest.TestCase):
             ])
         self.assertIn('Session slug collision', str(ctx.exception))
 
-    def test_validate_session_transcripts_enforces_pointers_and_unique_ids(self) -> None:
+    def test_assemble_session_entries_groups_shared_session_id_without_collision(self) -> None:
+        units = [
+            {'session_id': 'local-020604', 'unit_id': 'local/020604/v1', 'canonical_source': 'transcripts-ai/020604.json', 'is_original': True},
+            {'session_id': 'local-020604', 'unit_id': 'local/020604/v2', 'canonical_source': 'transcripts-v2/020604.cha'},
+        ]
+        slugs = IMPORTER.resolve_session_slugs(units)
+        v1 = IMPORTER.build_session_transcript(
+            'local_ai_draft',
+            source_name='transcripts-ai/020604.json',
+            sources=[],
+            passages=[{'text': 'v1 draft'}],
+            source_sha256='1' * 64,
+        )
+        v2 = IMPORTER.build_session_transcript(
+            'local_ai_draft',
+            transcript_id='v2-primary',
+            generation='v2',
+            role='primary',
+            source_name='transcripts-v2/020604.cha',
+            sources=[],
+            passages=[{'text': 'v2 primary'}],
+            source_sha256='2' * 64,
+        )
+        base = {
+            'id': 'local-020604-v1', 'slug': slugs['local/020604/v1'], 'legacyId': 'local-020604-v1',
+            'title': 'Synthetic', 'overview': 'Overview', 'topics': [], 'dates': [], 'ages': [],
+            'inferredAge': '2;06.04', 'audio': [], 'preferredAudioId': None,
+            'moments': [], 'limits': [], 'association': 'Synthetic',
+        }
+        entries = IMPORTER.assemble_session_entries([
+            (units[0], base, v1),
+            (units[1], {**base, 'id': 'local-020604-v2', 'slug': slugs['local/020604/v2']}, v2),
+        ])
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]['slug'], '020604')
+        self.assertEqual(len(entries[0]['transcripts']), 2)
+        self.assertEqual(entries[0]['originalTranscriptId'], 'v1')
+        self.assertEqual(entries[0]['defaultTranscriptId'], 'v2-primary')
+
+    def test_validate_session_transcripts_enforces_pointers_roles_generations_and_unique_ids(self) -> None:
+        archived = IMPORTER.build_session_transcript(
+            'archived_research',
+            source_name='010626.cha',
+            sources=[],
+            passages=[{'text': 'hi', 'speaker': 'CHI'}],
+            source_sha256='0' * 64,
+        )
         v1 = IMPORTER.build_session_transcript(
             'local_ai_draft',
             source_name='020604-v1.json',
@@ -325,6 +395,26 @@ class MultiTranscriptImporterTests(unittest.TestCase):
             passages=[{'text': 'v2'}],
             source_sha256='2' * 64,
         )
+        v2_cmp = IMPORTER.build_session_transcript(
+            'local_ai_draft',
+            transcript_id='v2-comparison',
+            generation='v2',
+            role='comparison',
+            source_name='020604-v2-cmp.cha',
+            sources=[],
+            passages=[{'text': 'v2 cmp'}],
+            source_sha256='3' * 64,
+        )
+        v2_eval = IMPORTER.build_session_transcript(
+            'local_ai_draft',
+            transcript_id='v2-eval',
+            generation='v2',
+            role='evaluation',
+            source_name='010626-eval.cha',
+            sources=[],
+            passages=[{'text': 'eval'}],
+            source_sha256='4' * 64,
+        )
         IMPORTER.validate_session_transcripts({
             'id': 's1',
             'transcripts': [v1, v2],
@@ -337,6 +427,11 @@ class MultiTranscriptImporterTests(unittest.TestCase):
             {'id': 's1', 'transcripts': [v1, v1], 'defaultTranscriptId': 'v1', 'originalTranscriptId': 'v1'},
             {'id': 's1', 'transcripts': [v1], 'defaultTranscriptId': 'missing', 'originalTranscriptId': 'v1'},
             {'id': 's1', 'transcripts': [v1], 'defaultTranscriptId': 'v1', 'originalTranscriptId': 'missing'},
+            {'id': 's1', 'transcripts': [v2_cmp], 'defaultTranscriptId': 'v2-comparison', 'originalTranscriptId': 'v2-comparison'},
+            {'id': 's1', 'transcripts': [archived, v2_eval], 'defaultTranscriptId': 'v2-eval', 'originalTranscriptId': 'archived-research'},
+            {'id': 's1', 'transcripts': [archived, v2], 'defaultTranscriptId': 'v2-primary', 'originalTranscriptId': 'archived-research'},
+            {'id': 's1', 'transcripts': [{**archived, 'generation': 'v1'}], 'defaultTranscriptId': 'archived-research', 'originalTranscriptId': 'archived-research'},
+            {'id': 's1', 'transcripts': [{**v1, 'generation': None}], 'defaultTranscriptId': 'v1', 'originalTranscriptId': 'v1'},
         ]:
             with self.subTest(bad=bad):
                 with self.assertRaises(SystemExit):

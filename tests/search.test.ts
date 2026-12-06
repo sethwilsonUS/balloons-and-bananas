@@ -57,7 +57,7 @@ test('finds transcript-only words and returns surrounding source text', () => {
   assert.equal(result.total, 2);
   assert.ok(result.results.every(r => r.matchedIn === 'transcript' && r.excerpt.includes('locomotive')));
   assert.ok(result.results.find(r => r.session.id === 'research')!.excerpt.includes('Before lunch'));
-  assert.ok(!('transcript' in result.results[0].session), 'Search does not send all transcript passages');
+  assert.ok(!('transcript' in result.results[0].session) && !('transcripts' in result.results[0].session) && !('defaultTranscriptId' in result.results[0].session) && !('originalTranscriptId' in result.results[0].session), 'Search does not send all transcript passages');
 });
 test('searches title, guide and transcript with accent and prefix matching', () => {
   const search = makeSearch(data);
@@ -162,7 +162,7 @@ test('list pages use 36 sessions while default detail pages retain 18 with consi
   assert.equal(last.page, 3);
   assert.deepEqual(last.results.map(result => result.session.id), ['session-72']);
   assert.equal(search({ pageSize: 36, page: -5 }).page, 1);
-  assert.ok(list.results.every(result => !('transcript' in result.session) && !('sources' in result.session) && !('sourceSha256' in result.session)), 'Larger pages retain the same public card projection');
+  assert.ok(list.results.every(result => !('transcript' in result.session) && !('transcripts' in result.session) && !('defaultTranscriptId' in result.session) && !('originalTranscriptId' in result.session) && !('sources' in result.session) && !('sourceSha256' in result.session)), 'Larger pages retain the same public card projection');
 });
 
 test('list pagination applies query, origin, theme and linguistic filters before slicing', () => {
