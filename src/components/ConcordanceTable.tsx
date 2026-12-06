@@ -3,7 +3,12 @@
 import { trackArchiveEvent } from '../lib/analytics';
 import { buildSessionHrefFromSearch } from '../lib/search-params';
 import { formatTranscriptAttribution } from '../lib/sessions';
-import { isAiSpeakerAbstention, isAiSpeakerDisplayLabel } from '../lib/v2-disclosures';
+import {
+  AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING,
+  AI_CHILD_SPEECH_NORMALIZATION_WARNING,
+  isAiSpeakerAbstention,
+  isAiSpeakerDisplayLabel,
+} from '../lib/v2-disclosures';
 import type { ConcordanceResponse, TranscriptOrigin } from '../lib/types';
 import SessionAge from './SessionAge';
 
@@ -14,10 +19,18 @@ const concordanceOriginLabels: Record<TranscriptOrigin, string> = {
 };
 
 function formatConcordanceCaption(concordance: ConcordanceResponse, widened: boolean): string {
-  const { total, sessionCount, page, pages, pageSize } = concordance;
+  const { total, sessionCount, page, pages, pageSize, scopeCounts } = concordance;
+  const scopeNote = widened ? ', including all transcripts' : '';
+  if (scopeCounts) {
+    const sourcePassages = `${scopeCounts.sourceChildPassages.toLocaleString()} matching ${scopeCounts.sourceChildPassages === 1 ? 'passage' : 'passages'} across ${scopeCounts.sourceChildSessions.toLocaleString()} ${scopeCounts.sourceChildSessions === 1 ? 'session' : 'sessions'}`;
+    const aiPassages = `${scopeCounts.aiChildPassages.toLocaleString()} matching ${scopeCounts.aiChildPassages === 1 ? 'passage' : 'passages'} across ${scopeCounts.aiChildSessions.toLocaleString()} ${scopeCounts.aiChildSessions === 1 ? 'session' : 'sessions'}`;
+    const pagePart = pages > 1
+      ? ` (rows ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)}, page ${page} of ${pages})`
+      : '';
+    return `Concordance of exact transcript matches${scopeNote}${pagePart}: Source child speech ${sourcePassages}; AI-attributed child speech ${aiPassages}, ordered by child age (youngest first).`;
+  }
   const passageWord = total === 1 ? 'passage' : 'passages';
   const sessionWord = sessionCount === 1 ? 'session' : 'sessions';
-  const scopeNote = widened ? ', including all transcripts' : '';
   if (pages > 1) {
     const first = (page - 1) * pageSize + 1;
     const last = Math.min(page * pageSize, total);
@@ -38,6 +51,7 @@ export default function ConcordanceTable({
   onBeforeSessionNavigate?: () => void;
 }) {
   if (!concordance.rows.length) return null;
+  const hasAiChildRows = concordance.rows.some(row => row.childScope === 'ai');
 
   return (
     <div
@@ -46,6 +60,11 @@ export default function ConcordanceTable({
       aria-label="Concordance table"
       tabIndex={0}
     >
+      {hasAiChildRows && (
+        <p id="concordance-ai-child-warnings" className="sr-only">
+          AI-attributed child speech cautions: {AI_CHILD_SPEECH_NORMALIZATION_WARNING} {AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING}
+        </p>
+      )}
       <table className="concordance-table">
         <caption className="concordance-caption">
           {formatConcordanceCaption(concordance, widened)}
@@ -80,6 +99,7 @@ export default function ConcordanceTable({
               generation: row.transcriptGeneration,
               role: row.transcriptRole,
             });
+            const isAiChildRow = row.childScope === 'ai';
 
             return (
               <tr key={`${row.sessionId}-${row.transcriptId}-p${row.passageNumber}`}>
@@ -87,6 +107,7 @@ export default function ConcordanceTable({
                   <a
                     className="concordance-session-link"
                     href={href}
+                    aria-describedby={isAiChildRow ? 'concordance-ai-child-warnings' : undefined}
                     onClick={() => {
                       onBeforeSessionNavigate?.();
                       trackArchiveEvent('recording_open', openProperties);
@@ -113,6 +134,11 @@ export default function ConcordanceTable({
                       {concordanceOriginLabels[row.origin]}
                     </span>
                   </a>
+                  {isAiChildRow && (
+                    <span className="small muted concordance-ai-caution">
+                      AI-attributed child speech caution: grammar may be normalized (“me want” → “I want”); primary v2 model changes at 2;01.03.
+                    </span>
+                  )}
                 </th>
                 <td className="concordance-age-cell">
                   {hasAge ? (

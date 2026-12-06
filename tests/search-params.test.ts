@@ -38,6 +38,7 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
     origin: 'archived_research',
     marker: 'repetition',
     speaker: 'any',
+    aiChild: false,
     ageMin: 18,
     ageMax: 30,
     sort: 'age-desc',
@@ -54,6 +55,7 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
       origin: 'local_ai_draft',
       marker: 'wh-question',
       speaker: 'child',
+      aiChild: '1',
       ageMin: '0',
       ageMax: '0',
       sort: 'age-asc',
@@ -69,6 +71,7 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
     origin: 'local_ai_draft',
     marker: 'wh-question',
     speaker: 'child',
+    aiChild: true,
     ageMin: 0,
     ageMax: 0,
     sort: 'age-asc',
@@ -80,7 +83,7 @@ test('parseSearchUrlParams parses all supported parameters from URLSearchParams 
 
 test('parseSearchUrlParams rejects or safely ignores invalid, out-of-range, and inverted parameters', () => {
   const invalid = parseSearchUrlParams(
-    new URLSearchParams('q=+++&topic=Unknown+Theme&origin=invalid_origin&marker=fake&speaker=any&ageMin=-5&ageMax=999&sort=oldest&view=grid&page=0&widened=bogus'),
+    new URLSearchParams('q=+++&topic=Unknown+Theme&origin=invalid_origin&marker=fake&speaker=any&aiChild=bogus&ageMin=-5&ageMax=999&sort=oldest&view=grid&page=0&widened=bogus'),
     { validTopics: VALID_TOPICS },
   );
   assert.deepEqual(invalid, {
@@ -89,6 +92,7 @@ test('parseSearchUrlParams rejects or safely ignores invalid, out-of-range, and 
     origin: '',
     marker: '',
     speaker: 'child',
+    aiChild: false,
     ageMin: undefined,
     ageMax: undefined,
     sort: 'age-asc',
@@ -126,10 +130,10 @@ test('serializeSearchUrlParams and buildSearchHref omit defaults, preserve 0 mon
   assert.equal(buildSearchHref(bare), '/search');
 
   const states: SearchUrlState[] = [
-    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', ageMin: undefined, ageMax: undefined, sort: 'relevance', view: 'details', page: 1, widened: false },
-    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', ageMin: undefined, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1, widened: false },
-    { query: '', topic: 'Play and imagination', origin: 'local_ai_draft', marker: 'repetition', speaker: 'any', ageMin: 0, ageMax: 30, sort: 'age-desc', view: 'list', page: 4, widened: true },
-    { query: '', topic: '', origin: '', marker: 'pause', speaker: 'child', ageMin: 24, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1, widened: false },
+    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', aiChild: false, ageMin: undefined, ageMax: undefined, sort: 'relevance', view: 'details', page: 1, widened: false },
+    { query: 'locomotive', topic: '', origin: '', marker: '', speaker: 'child', aiChild: false, ageMin: undefined, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1, widened: false },
+    { query: '', topic: 'Play and imagination', origin: 'local_ai_draft', marker: 'repetition', speaker: 'any', aiChild: false, ageMin: 0, ageMax: 30, sort: 'age-desc', view: 'list', page: 4, widened: true },
+    { query: '', topic: '', origin: '', marker: 'pause', speaker: 'child', aiChild: true, ageMin: 24, ageMax: undefined, sort: 'age-asc', view: 'details', page: 1, widened: false },
   ];
 
   for (const state of states) {
@@ -141,7 +145,16 @@ test('serializeSearchUrlParams and buildSearchHref omit defaults, preserve 0 mon
   // Canonical defaults omitted cleanly.
   assert.equal(buildSearchHref(states[0]), '/search?q=locomotive');
   assert.equal(buildSearchHref(states[1]), '/search?q=locomotive&sort=age-asc');
-  assert.equal(buildSearchHref(states[3]), '/search?marker=pause&ageMin=24');
+  assert.equal(buildSearchHref(states[3]), '/search?marker=pause&ageMin=24&aiChild=1');
+
+  // aiChild is cleared when speaker=any or when no marker is set in Details/List, and preserved with a marker or in Concordance.
+  assert.equal(parseSearchUrlParams(new URLSearchParams('marker=first-person&speaker=any&aiChild=1')).aiChild, false);
+  assert.equal(parseSearchUrlParams(new URLSearchParams('aiChild=1')).aiChild, false);
+  assert.equal(parseSearchUrlParams(new URLSearchParams('marker=first-person&aiChild=1')).aiChild, true);
+  assert.equal(hasActiveSearchFilters(parseSearchUrlParams(new URLSearchParams('aiChild=1'))), false);
+  assert.equal(hasActiveSearchFilters(parseSearchUrlParams(new URLSearchParams('marker=first-person&aiChild=1'))), true);
+  assert.equal(searchRequestFromUrlState(states[3]).aiChild, true);
+  assert.equal(concordanceRequestFromUrlState(parseSearchUrlParams(new URLSearchParams('q=I&speaker=child&aiChild=1&view=concordance'))).aiChild, true);
 
   // Zero-month lower bound is serialized explicitly (never dropped as falsy), and widened=1 round-trips.
   assert.ok(buildSearchHref(states[2]).includes('ageMin=0'));
@@ -511,4 +524,113 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
   ]) {
     assert.equal(parseConcordanceResponse(malformed), null, `Expected malformed concordance payload to be rejected: ${JSON.stringify(malformed)}`);
   }
+
+  // Validate linguisticScopeCounts / scopeCounts and linguisticChildScope / childScope boundaries.
+  const validWithScopeCounts = parseSearchResponse({
+    total: 1,
+    page: 1,
+    pages: 1,
+    pageSize: 18,
+    linguisticScopeCounts: { sourceChildPassages: 0, sourceChildSessions: 0, aiChildPassages: 2, aiChildSessions: 1 },
+    results: [
+      {
+        matchedIn: 'browse',
+        matchedTranscriptId: 'v2-primary',
+        excerpt: '',
+        session: {
+          id: 'fixture-010514-kite',
+          slug: '010514-kite',
+          legacyId: 'fixture-010514-kite',
+          sourceName: '010514-v2-primary.cha',
+          title: 'Paper kite',
+          overview: 'Overview',
+          origin: 'local_ai_draft',
+          topics: [],
+          dates: [],
+          ages: [],
+          inferredAge: '1;05.14',
+          recordings: [],
+          preferredRecordingId: null,
+        },
+        linguisticEvidence: { marker: 'first-person', count: 2, examples: [] },
+        linguisticChildScope: 'ai',
+      },
+    ],
+  });
+  assert.ok(validWithScopeCounts);
+  assert.equal(validWithScopeCounts.results[0].linguisticChildScope, 'ai');
+  assert.equal(
+    parseSearchResponse({
+      ...validWithScopeCounts,
+      linguisticScopeCounts: { sourceChildPassages: 2, sourceChildSessions: 0, aiChildPassages: 0, aiChildSessions: 0 },
+    }),
+    null,
+  );
+  assert.equal(
+    parseSearchResponse({
+      ...validWithScopeCounts,
+      results: [{ ...validWithScopeCounts.results[0], linguisticChildScope: 'bogus' }],
+    }),
+    null,
+  );
+  assert.equal(
+    parseConcordanceResponse({
+      ...validPayload,
+      scopeCounts: { sourceChildPassages: 1, sourceChildSessions: 1, aiChildPassages: 1, aiChildSessions: 1 },
+      rows: [
+        { ...validPayload.rows[0], childScope: 'source' },
+        { ...validPayload.rows[1], speaker: 'Child · AI label', childScope: 'ai' },
+      ],
+    })?.scopeCounts?.aiChildPassages,
+    1,
+  );
+  assert.equal(
+    parseConcordanceResponse({
+      ...validPayload,
+      scopeCounts: { sourceChildPassages: 2, sourceChildSessions: 1, aiChildPassages: 1, aiChildSessions: 1 },
+    }),
+    null,
+  );
+  assert.equal(
+    parseConcordanceResponse({
+      ...validPayload,
+      rows: [{ ...validPayload.rows[0], childScope: 'invalid' }, validPayload.rows[1]],
+    }),
+    null,
+  );
+  // Contradictory childScope / origin / speaker pairs must be rejected at the API response boundary.
+  for (const badRow of [
+    { ...validPayload.rows[0], childScope: 'ai' },
+    { ...validPayload.rows[1], childScope: 'source' },
+    { ...validPayload.rows[1], speaker: null, childScope: 'ai' },
+    { ...validPayload.rows[1], speaker: 'Father · AI label', childScope: 'ai' },
+  ]) {
+    assert.equal(
+      parseConcordanceResponse({
+        ...validPayload,
+        rows: [badRow === validPayload.rows[0] ? badRow : validPayload.rows[0], badRow === validPayload.rows[0] ? validPayload.rows[1] : badRow],
+      }),
+      null,
+    );
+  }
+  assert.equal(
+    parseSearchResponse({
+      ...validWithScopeCounts,
+      results: [{ ...validWithScopeCounts.results[0], linguisticChildScope: 'source' }],
+    }),
+    null,
+  );
+  assert.equal(
+    parseSearchResponse({
+      ...validWithScopeCounts,
+      results: [
+        {
+          ...validWithScopeCounts.results[0],
+          matchedTranscriptOrigin: 'archived_research',
+          linguisticChildScope: 'ai',
+        },
+      ],
+    }),
+    null,
+  );
 });

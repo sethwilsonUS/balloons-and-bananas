@@ -1,7 +1,16 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { parseStoredArchiveData } from '../src/lib/archive-format';
 import { isLinguisticMarkerId, isLinguisticSpeaker, linguisticMarkers } from '../src/lib/linguistic-markers';
-import { makeLinguisticSearch, utteranceText } from '../src/lib/linguistic-search';
+import {
+  isAiAttributedChildSpeaker,
+  makeLinguisticSearch,
+  makeWidenedLinguisticSearch,
+  passageMatchesSpeakerScope,
+  utteranceText,
+} from '../src/lib/linguistic-search';
 import type { Passage, Session } from '../src/lib/types';
 
 function mockSession(id: string, transcript: Passage[], changes: Partial<Session> = {}): Session {
@@ -177,4 +186,62 @@ test('long exact source excerpts are bounded, and public input guards reject mal
   assert.ok(isLinguisticMarkerId('wh-question'));
   assert.ok(isLinguisticSpeaker('child'));
   assert.ok(isLinguisticSpeaker('any'));
+});
+
+test('AI-attributed child speech scope matches only Child · AI label in AI transcripts and never enters default CHI scope', async () => {
+  const aiPassages: Passage[] = [
+    { speaker: 'Child · AI label', speakerKind: 'ai', text: 'no, I want my toy there!' },
+    { speaker: 'Father · AI label', speakerKind: 'ai', text: 'where is my cup?' },
+    { speaker: 'Other speaker · AI label', speakerKind: 'ai', text: 'I am over here?' },
+    { speaker: 'Unknown speaker', speakerKind: 'ai', text: 'no, why is that here?' },
+    { text: 'I see no cup?' },
+  ];
+  const sessions = [
+    mockSession('archived', [child('no, I see it .')]),
+    mockSession('v2-ai', aiPassages, { origin: 'local_ai_draft' }),
+    mockSession('talkbank-ai', [{ speaker: 'Participant (PAR1)', text: 'I am here?' }], { origin: 'talkbank_ai_draft' }),
+  ];
+
+  assert.equal(isAiAttributedChildSpeaker(aiPassages[0], 'local_ai_draft'), true);
+  assert.equal(isAiAttributedChildSpeaker(aiPassages[1], 'local_ai_draft'), false);
+  assert.equal(isAiAttributedChildSpeaker(aiPassages[2], 'local_ai_draft'), false);
+  assert.equal(isAiAttributedChildSpeaker(aiPassages[3], 'local_ai_draft'), false);
+  assert.equal(isAiAttributedChildSpeaker(aiPassages[4], 'local_ai_draft'), false);
+  assert.equal(isAiAttributedChildSpeaker({ speaker: 'Child · AI label' }, 'archived_research'), false);
+  assert.equal(isAiAttributedChildSpeaker({ speaker: 'Child · AI label', speakerKind: 'source' }, 'local_ai_draft'), false);
+
+  assert.equal(passageMatchesSpeakerScope(aiPassages[0], 'local_ai_draft', 'child'), false);
+  assert.equal(passageMatchesSpeakerScope(aiPassages[0], 'local_ai_draft', 'child', { aiChild: true }), true);
+  assert.equal(passageMatchesSpeakerScope(aiPassages[1], 'local_ai_draft', 'child', { aiChild: true }), false);
+  assert.equal(passageMatchesSpeakerScope(aiPassages[2], 'local_ai_draft', 'child', { aiChild: true }), false);
+  assert.equal(passageMatchesSpeakerScope(aiPassages[3], 'local_ai_draft', 'child', { aiChild: true }), false);
+
+  const search = makeLinguisticSearch(sessions);
+  assert.deepEqual([...search('first-person', 'child').keys()], ['archived']);
+  assert.deepEqual([...search('first-person', 'aiChild').keys()], ['v2-ai']);
+  assert.equal(search('first-person', 'aiChild').get('v2-ai')!.count, 1);
+  assert.deepEqual(
+    search('first-person', 'aiChild').get('v2-ai')!.examples.map(e => e.passageIndex),
+    [0],
+  );
+  assert.equal(search('question', 'aiChild').size, 0, 'Father, Other speaker, Unknown speaker, and unlabeled passages must be excluded');
+  assert.equal(search('wh-question', 'aiChild').size, 0);
+
+  // Fixture regression: default child scope includes only archived CHI across all markers.
+  const rawFixture = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const fixtureData = parseStoredArchiveData(rawFixture);
+  const fixtureSearch = makeLinguisticSearch(fixtureData.sessions);
+  const fixtureWidened = makeWidenedLinguisticSearch(fixtureData.sessions);
+  for (const marker of linguisticMarkers) {
+    for (const sessionId of fixtureSearch(marker.id, 'child').keys()) {
+      const session = fixtureData.sessions.find(s => s.id === sessionId)!;
+      assert.equal(session.origin, 'archived_research');
+    }
+    assert.equal(fixtureSearch(marker.id, 'aiChild').has('fixture-010815-locomotive'), false);
+    assert.equal(fixtureWidened(marker.id, 'child').has('fixture-010514-kite'), false);
+  }
+  assert.equal(fixtureSearch('first-person', 'aiChild').get('fixture-010514-kite')?.count, 1);
+  assert.equal(fixtureSearch('first-person', 'aiChild').get('fixture-020912-pinwheel')?.count, 1);
+  assert.equal(fixtureSearch('question', 'aiChild').size, 0);
+  assert.equal(fixtureWidened('first-person', 'aiChild').get('fixture-010922-carousel')?.get('v2-evaluation')?.count, 1);
 });

@@ -14,3 +14,5 @@ TRANSCRIPT
 [1] 00:00:00.000-00:00:04.000 | Child (AI label): hold the crimson kite twine!
 [2] 00:00:04.000-00:00:09.000 | Father (AI label): watch the paper kite soar above the clover lawn.
 [3] 00:00:09.000-00:00:12.000 | Unknown speaker: gust near the willow.
+[4] 00:00:12.000-00:00:16.000 | Child (AI label): no I see my kite there!
+[5] 00:00:16.000-00:00:19.000 | Other speaker (AI label): where is the robin?

@@ -75,6 +75,10 @@ function parseSearchBody(body: unknown): { ok: true; request: SearchRequest } | 
     if (typeof input.widened !== 'boolean') return { ok: false, error: 'Invalid widened search flag.' };
     request.widened = input.widened;
   }
+  if (input.aiChild !== undefined) {
+    if (typeof input.aiChild !== 'boolean') return { ok: false, error: 'Invalid AI-attributed child speech flag.' };
+    request.aiChild = input.aiChild;
+  }
 
   return { ok: true, request };
 }

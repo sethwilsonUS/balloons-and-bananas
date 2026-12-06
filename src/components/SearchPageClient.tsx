@@ -11,7 +11,9 @@ import {
   type AgeMonthBounds,
 } from '../lib/age';
 import { trackArchiveEvent } from '../lib/analytics';
+import { buildSearchCompletedProperties } from '../lib/analytics-policy';
 import { isLinguisticSpeaker, type LinguisticMarkerId, type LinguisticSpeaker } from '../lib/linguistic-markers';
+import { AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING, AI_CHILD_SPEECH_NORMALIZATION_WARNING } from '../lib/v2-disclosures';
 import {
   adaptSearchForView,
   formatConcordanceStatus,
@@ -38,7 +40,7 @@ import {
 } from '../lib/search-params';
 import { formatDocumentTitle } from '../lib/site';
 import { positiveThemes, selectableTopicSet } from '../lib/topics';
-import type { ConcordanceResponse, SearchResponse, SearchSort, TranscriptOrigin } from '../lib/types';
+import type { ConcordanceResponse, LinguisticScopeCounts, SearchResponse, SearchSort, TranscriptOrigin } from '../lib/types';
 import ArchiveAnalytics from './ArchiveAnalytics';
 import ConcordanceTable from './ConcordanceTable';
 import LinguisticFilters from './LinguisticFilters';
@@ -84,11 +86,12 @@ export default function SearchPageClient({
   const isConcordance = urlState.view === 'concordance';
 
   const [draftQuery, setDraftQuery] = useState(urlState.query);
-  const [linguisticsOpen, setLinguisticsOpen] = useState(Boolean(urlState.marker));
+  const [linguisticsOpen, setLinguisticsOpen] = useState(Boolean(urlState.marker || urlState.aiChild));
   const [searchState, setSearchState] = useState<{
     requestKey: string;
     response: SearchResponse;
     speaker: LinguisticSpeaker;
+    aiChild: boolean;
   } | null>(null);
   const [concordanceState, setConcordanceState] = useState<{
     requestKey: string;
@@ -104,6 +107,7 @@ export default function SearchPageClient({
     origin: urlState.origin,
     marker: urlState.marker,
     speaker: urlState.speaker,
+    aiChild: urlState.aiChild,
     ageMin: urlState.ageMin ?? null,
     ageMax: urlState.ageMax ?? null,
     sort: urlState.sort,
@@ -123,6 +127,7 @@ export default function SearchPageClient({
     ? concordanceState.response
     : null;
   const visibleSpeaker = searchState && searchState.requestKey === currentRequestKey ? searchState.speaker : urlState.speaker;
+  const visibleAiChild = searchState && searchState.requestKey === currentRequestKey ? searchState.aiChild : urlState.aiChild;
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -130,6 +135,7 @@ export default function SearchPageClient({
   const draftQueryRef = useRef(urlState.query);
   const lastSearchKeyRef = useRef(searchParamsKey);
   const lastMarkerRef = useRef(urlState.marker);
+  const lastAiChildRef = useRef(urlState.aiChild);
   const selfCommittedKeysRef = useRef<string[]>([]);
   const submittedDraftRef = useRef(false);
   const queryDebounceTimer = useRef<number | null>(null);
@@ -202,10 +208,14 @@ export default function SearchPageClient({
     if (isSelfCommit) {
       queue.splice(0, selfIndex + 1);
     }
-    if (urlState.marker && urlState.marker !== lastMarkerRef.current) {
+    if (
+      (urlState.marker && urlState.marker !== lastMarkerRef.current)
+      || (urlState.aiChild && !lastAiChildRef.current)
+    ) {
       setLinguisticsOpen(true);
     }
     lastMarkerRef.current = urlState.marker;
+    lastAiChildRef.current = urlState.aiChild;
     if (isSelfCommit) {
       // Our own commit (e.g. debounced typing or filter selection) already manages
       // draftQuery; never cancel a newer debounce timer or clobber keystrokes typed
@@ -218,7 +228,7 @@ export default function SearchPageClient({
       draftQueryRef.current = urlState.query;
       setDraftQuery(urlState.query);
     }
-  }, [cancelQueryDebounce, searchParamsKey, urlState.marker, urlState.query]);
+  }, [cancelQueryDebounce, searchParamsKey, urlState.aiChild, urlState.marker, urlState.query]);
 
   useEffect(() => {
     document.title = formatDocumentTitle({ kind: 'search', hasFilters, view: urlState.view });
@@ -330,6 +340,7 @@ export default function SearchPageClient({
           origin: urlState.origin,
           marker: urlState.marker,
           speaker: urlState.speaker,
+          aiChild: urlState.aiChild,
           ageMin: urlState.ageMin ?? null,
           ageMax: urlState.ageMax ?? null,
           widened: urlState.widened,
@@ -346,17 +357,18 @@ export default function SearchPageClient({
             return;
           }
           lastSearchAnalytics.current = { signature, token: retryToken };
-          trackArchiveEvent('search_completed', {
+          trackArchiveEvent('search_completed', buildSearchCompletedProperties({
             queryLength: Math.min(MAX_SEARCH_QUERY_LENGTH, trimmedQuery.length),
             wordCount: Math.min(MAX_SEARCH_QUERY_LENGTH, trimmedQuery.split(/\s+/).length),
             results: data.total,
             page: data.page,
             view: 'concordance',
             widened: urlState.widened,
-            ...(urlState.origin ? { origin: urlState.origin } : {}),
-            ...(urlState.marker ? { marker: urlState.marker } : {}),
-            ...(urlState.topic ? { theme: urlState.topic } : {}),
-          });
+            aiChild: urlState.aiChild && urlState.speaker === 'child',
+            origin: urlState.origin,
+            marker: urlState.marker,
+            theme: urlState.topic,
+          }));
         };
         pendingSearchAnalytics.current?.cancel();
         const analyticsTimer = window.setTimeout(emit, 750);
@@ -387,7 +399,7 @@ export default function SearchPageClient({
       const adapted = adaptSearchForView(loaded.response, sessionView);
       if (adapted) {
         pendingViewChange.current = false;
-        setSearchState({ requestKey: currentRequestKey, response: adapted, speaker: urlState.speaker });
+        setSearchState({ requestKey: currentRequestKey, response: adapted, speaker: urlState.speaker, aiChild: urlState.aiChild });
         setSearchError('');
         setBusyKind(null);
         if (focusResultsOnLoad.current) {
@@ -418,7 +430,7 @@ export default function SearchPageClient({
         throw new Error('Invalid search response.');
       }
       loadedSearchRef.current = { filterKey, response: data };
-      setSearchState({ requestKey: currentRequestKey, response: data, speaker: urlState.speaker });
+      setSearchState({ requestKey: currentRequestKey, response: data, speaker: urlState.speaker, aiChild: urlState.aiChild });
       setBusyKind(null);
       if (focusResultsOnLoad.current) {
         focusResultsOnLoad.current = false;
@@ -446,6 +458,7 @@ export default function SearchPageClient({
           origin: urlState.origin,
           marker: urlState.marker,
           speaker: urlState.speaker,
+          aiChild: urlState.aiChild,
           ageMin: urlState.ageMin ?? null,
           ageMax: urlState.ageMax ?? null,
           sort: urlState.sort,
@@ -463,17 +476,18 @@ export default function SearchPageClient({
             return;
           }
           lastSearchAnalytics.current = { signature, token: retryToken };
-          trackArchiveEvent('search_completed', {
+          trackArchiveEvent('search_completed', buildSearchCompletedProperties({
             queryLength: Math.min(MAX_SEARCH_QUERY_LENGTH, trimmedQuery.length),
             wordCount: trimmedQuery ? Math.min(MAX_SEARCH_QUERY_LENGTH, trimmedQuery.split(/\s+/).length) : 0,
             results: data.total,
             page: data.page,
             view: sessionView,
             widened: urlState.widened,
-            ...(urlState.origin ? { origin: urlState.origin } : {}),
-            ...(urlState.marker ? { marker: urlState.marker } : {}),
-            ...(urlState.topic ? { theme: urlState.topic } : {}),
-          });
+            aiChild: Boolean(urlState.marker) && urlState.aiChild && urlState.speaker === 'child',
+            origin: urlState.origin,
+            marker: urlState.marker,
+            theme: urlState.topic,
+          }));
         };
         pendingSearchAnalytics.current?.cancel();
         const analyticsTimer = window.setTimeout(emit, 750);
@@ -627,8 +641,11 @@ export default function SearchPageClient({
     const nextSpeaker: LinguisticSpeaker = nextMarker
       ? (base.marker ? base.speaker : 'child')
       : (base.view === 'concordance' ? base.speaker : 'child');
+    const nextAiChild = (Boolean(nextMarker) || base.view === 'concordance') && nextSpeaker === 'child'
+      ? base.aiChild
+      : false;
     trackArchiveEvent('filter_changed', { filter: 'marker', value: nextMarker });
-    commitState({ ...base, marker: nextMarker, speaker: nextSpeaker, page: 1 }, 'push');
+    commitState({ ...base, marker: nextMarker, speaker: nextSpeaker, aiChild: nextAiChild, page: 1 }, 'push');
   };
 
   const handleSpeakerChange = (value: string) => {
@@ -636,10 +653,27 @@ export default function SearchPageClient({
     pendingViewChange.current = false;
     focusResultsOnLoad.current = false;
     submittedDraftRef.current = false;
+    const base = currentBaseState();
     const fallbackSpeaker: LinguisticSpeaker = !urlState.marker && urlState.view === 'concordance' ? 'any' : 'child';
     const nextSpeaker: LinguisticSpeaker = isLinguisticSpeaker(value) ? value : fallbackSpeaker;
+    const nextAiChild = (Boolean(base.marker) || base.view === 'concordance') && nextSpeaker === 'child'
+      ? base.aiChild
+      : false;
     trackArchiveEvent('filter_changed', { filter: 'speaker', value: nextSpeaker });
-    commitState({ ...currentBaseState(), speaker: nextSpeaker, page: 1 }, 'push');
+    commitState({ ...base, speaker: nextSpeaker, aiChild: nextAiChild, page: 1 }, 'push');
+  };
+
+  const handleAiChildChange = (checked: boolean) => {
+    cancelQueryDebounce();
+    cancelFocusResultsFrame();
+    pendingViewChange.current = false;
+    focusResultsOnLoad.current = false;
+    submittedDraftRef.current = false;
+    const base = currentBaseState();
+    const allowed = Boolean(base.marker) || base.view === 'concordance';
+    const nextAiChild = allowed && base.speaker === 'child' ? checked : false;
+    trackArchiveEvent('filter_changed', { filter: 'aiChild', value: nextAiChild });
+    commitState({ ...base, aiChild: nextAiChild, page: 1 }, 'push');
   };
 
   const handleViewChange = (nextView: SearchView, options?: { focusResults?: boolean }) => {
@@ -655,6 +689,9 @@ export default function SearchPageClient({
       : nextView === 'concordance'
         ? 'any'
         : 'child';
+    const nextAiChild = (Boolean(base.marker) || nextView === 'concordance') && nextSpeaker === 'child'
+      ? base.aiChild
+      : false;
     const enteringConcordance = nextView === 'concordance';
     const leavingConcordance = urlState.view === 'concordance' && nextView !== 'concordance';
     const nextSort: SearchSort = enteringConcordance
@@ -664,7 +701,7 @@ export default function SearchPageClient({
         : base.sort;
     const nextExplicitSort = enteringConcordance || leavingConcordance ? false : hasExplicitSort;
     commitState(
-      { ...base, view: nextView, speaker: nextSpeaker, sort: nextSort, page: 1 },
+      { ...base, view: nextView, speaker: nextSpeaker, aiChild: nextAiChild, sort: nextSort, page: 1 },
       'push',
       { explicitSort: nextExplicitSort },
     );
@@ -695,6 +732,7 @@ export default function SearchPageClient({
       origin: '',
       marker: '',
       speaker: urlState.view === 'concordance' ? 'any' : 'child',
+      aiChild: false,
       ageMin: undefined,
       ageMax: undefined,
       sort: 'age-asc',
@@ -720,13 +758,20 @@ export default function SearchPageClient({
 
   const searchBusy = busyKind !== null;
   const activePagination = isConcordance ? visibleConcordance : visibleSearch;
-  const resultsHeadingText = isConcordance
-    ? (visibleConcordance
-      ? `${visibleConcordance.total.toLocaleString()} matching ${visibleConcordance.total === 1 ? 'passage' : 'passages'}`
-      : 'Concordance')
-    : (visibleSearch
-      ? `${visibleSearch.total.toLocaleString()} ${visibleSearch.total === 1 ? 'session' : 'sessions'}`
-      : 'Sessions');
+  const activeScopeCounts: LinguisticScopeCounts | undefined = isConcordance
+    ? visibleConcordance?.scopeCounts
+    : visibleSearch?.linguisticScopeCounts;
+  const resultsHeadingText = activeScopeCounts
+    ? (isConcordance
+      ? `Source child speech: ${activeScopeCounts.sourceChildPassages.toLocaleString()} matching ${activeScopeCounts.sourceChildPassages === 1 ? 'passage' : 'passages'} · AI-attributed child speech: ${activeScopeCounts.aiChildPassages.toLocaleString()} matching ${activeScopeCounts.aiChildPassages === 1 ? 'passage' : 'passages'}`
+      : `Source child speech: ${activeScopeCounts.sourceChildSessions.toLocaleString()} ${activeScopeCounts.sourceChildSessions === 1 ? 'session' : 'sessions'} · AI-attributed child speech: ${activeScopeCounts.aiChildSessions.toLocaleString()} ${activeScopeCounts.aiChildSessions === 1 ? 'session' : 'sessions'}`)
+    : isConcordance
+      ? (visibleConcordance
+        ? `${visibleConcordance.total.toLocaleString()} matching ${visibleConcordance.total === 1 ? 'passage' : 'passages'}`
+        : 'Concordance')
+      : (visibleSearch
+        ? `${visibleSearch.total.toLocaleString()} ${visibleSearch.total === 1 ? 'session' : 'sessions'}`
+        : 'Sessions');
 
   return (
     <div className="archive-shell">
@@ -807,7 +852,11 @@ export default function SearchPageClient({
                         onChange={event => handleSpeakerChange(event.target.value)}
                       >
                         <option value="any">Any speaker / unidentified</option>
-                        <option value="child">Seth (CHI) only</option>
+                        <option value="child">
+                          {urlState.aiChild && urlState.speaker === 'child'
+                            ? 'Source child speech (CHI) + AI-attributed child speech'
+                            : 'Seth (CHI) only'}
+                        </option>
                       </select>
                     </div>
                   ) : (
@@ -824,7 +873,9 @@ export default function SearchPageClient({
 
                 {isConcordance && (
                   <p id="concordance-speaker-help" className="small muted concordance-speaker-note">
-                    Youngest first; “Seth (CHI) only” uses explicit CHI labels and never infers speakers.
+                    {urlState.aiChild && urlState.speaker === 'child'
+                      ? 'Youngest first; includes Source child speech (CHI) plus AI-attributed child speech (Child · AI label), with counts kept separate.'
+                      : 'Youngest first; “Seth (CHI) only” uses explicit CHI labels and never infers speakers.'}
                   </p>
                 )}
 
@@ -887,10 +938,12 @@ export default function SearchPageClient({
                 <LinguisticFilters
                   marker={urlState.marker}
                   speaker={urlState.speaker}
+                  aiChild={urlState.aiChild}
                   open={linguisticsOpen}
                   onOpen={setLinguisticsOpen}
                   onMarker={handleMarkerChange}
                   onSpeaker={handleSpeakerChange}
+                  onAiChild={handleAiChildChange}
                   externalSpeakerControl={isConcordance}
                 />
               </form>
@@ -898,8 +951,8 @@ export default function SearchPageClient({
               {urlState.marker && (
                 <p className="small muted linguistic-intersection-note">
                   {isConcordance
-                    ? 'Rows match both your exact query and the selected marker within the chosen speaker scope; counts are raw passage totals.'
-                    : 'Results contain passages matching the selected marker alongside any active session filters; counts are raw passage totals.'}
+                    ? 'Rows match both your exact query and the selected marker within the chosen speaker scope; counts are matching-passage totals, not developmental scores.'
+                    : 'Results contain passages matching the selected marker alongside any active session filters; counts are matching-passage totals, not developmental scores.'}
                 </p>
               )}
 
@@ -949,6 +1002,40 @@ export default function SearchPageClient({
                     : formatSearchStatus(visibleSearch, busyKind, urlState.widened)}
                 </p>
               </div>
+
+              {activeScopeCounts && (
+                <aside className="ai-child-scope-panel" aria-label="Child speech scope counts and cautions">
+                  <p className="ai-child-scope-counts">
+                    <span className="ai-child-scope-count">
+                      <strong>Source child speech</strong> (<code>CHI</code> in archived research):{' '}
+                      {activeScopeCounts.sourceChildPassages.toLocaleString()} matching{' '}
+                      {activeScopeCounts.sourceChildPassages === 1 ? 'passage' : 'passages'} across{' '}
+                      {activeScopeCounts.sourceChildSessions.toLocaleString()}{' '}
+                      {activeScopeCounts.sourceChildSessions === 1 ? 'session' : 'sessions'}
+                    </span>
+                    <span className="ai-child-scope-count">
+                      <strong>AI-attributed child speech</strong> (<code>Child · AI label</code> in AI transcripts):{' '}
+                      {activeScopeCounts.aiChildPassages.toLocaleString()} matching{' '}
+                      {activeScopeCounts.aiChildPassages === 1 ? 'passage' : 'passages'} across{' '}
+                      {activeScopeCounts.aiChildSessions.toLocaleString()}{' '}
+                      {activeScopeCounts.aiChildSessions === 1 ? 'session' : 'sessions'}
+                    </span>
+                  </p>
+                  <p className="small muted ai-child-scope-framing">
+                    Counts describe matching passages in each scope separately—never summed or merged, and never developmental scores or corpus-wide frequencies.
+                  </p>
+                  {activeScopeCounts.aiChildPassages > 0 && (
+                    <ul className="ai-child-warnings-list small">
+                      <li>
+                        <strong>Grammar normalization:</strong> {AI_CHILD_SPEECH_NORMALIZATION_WARNING}
+                      </li>
+                      <li>
+                        <strong>Model-boundary discontinuity:</strong> {AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING}
+                      </li>
+                    </ul>
+                  )}
+                </aside>
+              )}
 
               <p className="small muted results-reading-note">
                 {urlState.view === 'concordance' ? (
@@ -1036,6 +1123,7 @@ export default function SearchPageClient({
                       view={urlState.view === 'list' ? 'list' : 'details'}
                       firstIndex={(visibleSearch.page - 1) * visibleSearch.pageSize + 1}
                       speaker={visibleSpeaker}
+                      aiChild={visibleAiChild}
                       returnTo={canonicalHref}
                       onBeforeSessionNavigate={flushAnalyticsBeforeNavigate}
                     />

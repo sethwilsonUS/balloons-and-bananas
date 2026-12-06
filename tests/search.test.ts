@@ -612,3 +612,112 @@ test('widened search computes relevance score only from transcripts surviving th
   assert.equal(filtered.results[1].session.id, 'excluded-high-rank');
   assert.equal(filtered.results[1].matchedTranscriptId, 'local-low');
 });
+
+test('opt-in AI-attributed child speech keeps off-by-default byte-identical, filters strictly to Child · AI label, and never sums scope counts', async () => {
+  const rawFixture = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const fixtureData = parseStoredArchiveData(rawFixture);
+  const fixtureSearch = makeSearch(fixtureData);
+
+  // 1. Off-by-default invariance across all markers (default and widened).
+  const markers = ['repetition', 'retracing', 'pause', 'question', 'wh-question', 'negation', 'first-person', 'deixis'] as const;
+  for (const marker of markers) {
+    const baseline = fixtureSearch({ marker, speaker: 'child' });
+    const explicitOff = fixtureSearch({ marker, speaker: 'child', aiChild: false });
+    assert.deepEqual(explicitOff, baseline, `Off-by-default drifted for ${marker}`);
+    assert.equal('linguisticScopeCounts' in baseline, false);
+    assert.ok(baseline.results.every(r => !('linguisticChildScope' in r)));
+    assert.deepEqual(
+      fixtureSearch({ marker, speaker: 'child', widened: true, aiChild: false }),
+      fixtureSearch({ marker, speaker: 'child', widened: true }),
+    );
+  }
+
+  // 2. Opt-in ON includes Child · AI label alongside archived CHI, keeping counts strictly separate.
+  const firstPerson = fixtureSearch({ marker: 'first-person', speaker: 'child', aiChild: true });
+  assert.deepEqual(
+    firstPerson.results.map(r => `${r.session.slug}:${r.linguisticChildScope}`),
+    ['010514-kite:ai', '010815:source', '020912-pinwheel:ai', '011103:source'],
+  );
+  assert.deepEqual(firstPerson.linguisticScopeCounts, {
+    sourceChildPassages: 2,
+    sourceChildSessions: 2,
+    aiChildPassages: 2,
+    aiChildSessions: 2,
+  });
+
+  // 3. Strictly excludes Other speaker · AI label (010514-kite#p5, 010922#p3), Father · AI label, and Unknown speaker.
+  const question = fixtureSearch({ marker: 'question', speaker: 'child', aiChild: true, widened: true });
+  assert.deepEqual(question.results.map(r => r.session.slug), ['010815']);
+  assert.deepEqual(question.linguisticScopeCounts, {
+    sourceChildPassages: 1,
+    sourceChildSessions: 1,
+    aiChildPassages: 0,
+    aiChildSessions: 0,
+  });
+
+  // 4. Widened mode with both archived CHI and v2 Child · AI label in the SAME session never merges counts.
+  const dualData: ArchiveData = {
+    ...data,
+    sessions: [
+      mockSession('dual', {
+        slug: '010900',
+        origin: 'archived_research',
+        ages: ['1;09.00'],
+        defaultTranscriptId: 'archived-research',
+        originalTranscriptId: 'archived-research',
+        transcript: [
+          { speaker: 'Child (CHI, target child)', text: 'I want my hat .' },
+          { speaker: 'Child (CHI, target child)', text: 'I see the train .' },
+        ],
+        transcripts: [
+          {
+            id: 'archived-research',
+            transcriptOrigin: 'archived_research',
+            generation: null,
+            role: 'source',
+            sourceName: '010900.cha',
+            sources: [],
+            passages: [
+              { speaker: 'Child (CHI, target child)', text: 'I want my hat .' },
+              { speaker: 'Child (CHI, target child)', text: 'I see the train .' },
+            ],
+            sourceSha256: 'a'.repeat(64),
+          },
+          {
+            id: 'v2-evaluation',
+            transcriptOrigin: 'local_ai_draft',
+            generation: 'v2',
+            role: 'evaluation',
+            sourceName: '010900-eval.txt',
+            sources: [],
+            passages: [
+              { speaker: 'Child · AI label', speakerKind: 'ai', text: 'I want the hat.' },
+              { speaker: 'Father · AI label', speakerKind: 'ai', text: 'give me the hat.' },
+              { speaker: 'Other speaker · AI label', speakerKind: 'ai', text: 'we see the train.' },
+              { speaker: 'Unknown speaker', speakerKind: 'ai', text: 'I am here.' },
+            ],
+            sourceSha256: 'b'.repeat(64),
+          },
+        ],
+      }),
+    ],
+  };
+  const dualSearch = makeSearch(dualData);
+  const dualWidened = dualSearch({ marker: 'first-person', speaker: 'child', aiChild: true, widened: true });
+  assert.equal(dualWidened.total, 1);
+  assert.deepEqual(dualWidened.linguisticScopeCounts, {
+    sourceChildPassages: 2,
+    sourceChildSessions: 1,
+    aiChildPassages: 1,
+    aiChildSessions: 1,
+  });
+  assert.equal(dualWidened.results[0].transcriptHits?.length, 2);
+  assert.equal(dualWidened.results[0].transcriptHits?.[0].linguisticChildScope, 'source');
+  assert.equal(dualWidened.results[0].transcriptHits?.[0].linguisticEvidence?.count, 2);
+  assert.equal(dualWidened.results[0].transcriptHits?.[1].linguisticChildScope, 'ai');
+  assert.equal(dualWidened.results[0].transcriptHits?.[1].linguisticEvidence?.count, 1);
+
+  // 5. speaker: 'any' ignores aiChild and never attaches child-only scope counts.
+  const anyRes = fixtureSearch({ marker: 'first-person', speaker: 'any', aiChild: true });
+  assert.equal('linguisticScopeCounts' in anyRes, false);
+});

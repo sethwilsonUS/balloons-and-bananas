@@ -1,6 +1,8 @@
 import { linguisticMarkers, type LinguisticMarkerId, type LinguisticSpeaker } from './linguistic-markers';
 import { getDefaultTranscript, getOrderedSessionTranscripts } from './sessions';
-import type { LinguisticEvidence, Passage, Session, TranscriptOrigin } from './types';
+import type { LinguisticChildScope, LinguisticEvidence, Passage, Session, TranscriptOrigin } from './types';
+
+export type LinguisticIndexScope = LinguisticSpeaker | 'aiChild';
 
 const WH_WORDS = new Set(['what', 'who', 'whom', 'whose', 'which', 'when', 'where', 'why', 'how']);
 const FIRST_PERSON = new Set(['i', 'me', 'my', 'mine', 'myself', 'we', 'us', 'our', 'ours', 'ourselves']);
@@ -14,6 +16,28 @@ export function isSourceChildSpeaker(speaker: string | undefined): boolean {
   // CHI is the source code. "Child", another child's CH2 code, or an anonymous
   // AI participant label is not evidence of the target child's identity.
   return !!speaker && /^(?:\*?CHI:?|[^()]+\(CHI(?:,\s*[^()]*)?\))$/.test(speaker.trim());
+}
+
+/**
+ * Return true when a passage carries the canonical AI speaker label `Child · AI label`
+ * in an AI transcript (excluding source transcripts, Unknown speaker, Other speaker, and Father).
+ */
+export function isAiAttributedChildSpeaker(
+  passage: Pick<Passage, 'speaker' | 'speakerKind'>,
+  origin: TranscriptOrigin,
+): boolean {
+  if (origin === 'archived_research' || passage.speakerKind === 'source') return false;
+  return passage.speaker?.trim() === 'Child · AI label';
+}
+
+/** Classify which child-speech scope (source CHI vs AI-attributed Child) a passage belongs to, if any. */
+export function passageChildScope(
+  passage: Pick<Passage, 'speaker' | 'speakerKind'>,
+  origin: TranscriptOrigin,
+): LinguisticChildScope | null {
+  if (origin === 'archived_research' && isSourceChildSpeaker(passage.speaker)) return 'source';
+  if (isAiAttributedChildSpeaker(passage, origin)) return 'ai';
+  return null;
 }
 
 export function utteranceText(passage: Passage): string {
@@ -57,9 +81,13 @@ export function passageMatchesSpeakerScope(
   passage: Passage,
   origin: TranscriptOrigin,
   speaker: LinguisticSpeaker,
+  options: { aiChild?: boolean } = {},
 ): boolean {
   if (speaker === 'child') {
-    return origin === 'archived_research' && isSourceChildSpeaker(passage.speaker);
+    if (origin === 'archived_research' && isSourceChildSpeaker(passage.speaker)) {
+      return true;
+    }
+    return Boolean(options.aiChild) && isAiAttributedChildSpeaker(passage, origin);
   }
   return true;
 }
@@ -141,8 +169,9 @@ export function passageMatchesMarker(
   origin: TranscriptOrigin,
   marker: LinguisticMarkerId,
   speaker: LinguisticSpeaker = 'child',
+  options: { aiChild?: boolean } = {},
 ): boolean {
-  if (!passageMatchesSpeakerScope(passage, origin, speaker)) return false;
+  if (!passageMatchesSpeakerScope(passage, origin, speaker, options)) return false;
   const speech = passageSpeechText(passage, origin);
   if (!speech) return false;
   const chatEligible = origin !== 'local_ai_draft' && Boolean(passage.speaker?.trim());
@@ -150,20 +179,22 @@ export function passageMatchesMarker(
 }
 
 type SessionEvidence = Map<string, LinguisticEvidence>;
-type MarkerIndex = Map<LinguisticMarkerId, Record<LinguisticSpeaker, SessionEvidence>>;
+type MarkerIndex = Map<LinguisticMarkerId, Record<LinguisticIndexScope, SessionEvidence>>;
 type WidenedSessionEvidence = Map<string, Map<string, LinguisticEvidence>>;
-type WidenedMarkerIndex = Map<LinguisticMarkerId, Record<LinguisticSpeaker, WidenedSessionEvidence>>;
+type WidenedMarkerIndex = Map<LinguisticMarkerId, Record<LinguisticIndexScope, WidenedSessionEvidence>>;
 
 function collectTranscriptMarkers(
   passages: readonly Passage[],
   origin: TranscriptOrigin,
-  onMatch: (marker: LinguisticMarkerId, scope: LinguisticSpeaker, passage: Passage, passageIndex: number, speech: string) => void,
+  onMatch: (marker: LinguisticMarkerId, scope: LinguisticIndexScope, passage: Passage, passageIndex: number, speech: string) => void,
 ) {
   passages.forEach((passage, passageIndex) => {
     const speech = passageSpeechText(passage, origin);
     if (!speech) return;
     const chatEligible = origin !== 'local_ai_draft' && Boolean(passage.speaker?.trim());
-    const scopes: LinguisticSpeaker[] = passageMatchesSpeakerScope(passage, origin, 'child') ? ['child', 'any'] : ['any'];
+    const scopes: LinguisticIndexScope[] = ['any'];
+    if (passageMatchesSpeakerScope(passage, origin, 'child')) scopes.push('child');
+    if (isAiAttributedChildSpeaker(passage, origin)) scopes.push('aiChild');
     for (const { marker, at } of matchedMarkers(speech, chatEligible)) {
       const excerpt = evidenceExcerpt(speech, at);
       for (const scope of scopes) {
@@ -198,7 +229,7 @@ function appendEvidenceExample(
 }
 
 function buildIndex(sessions: Session[]): MarkerIndex {
-  const index: MarkerIndex = new Map(linguisticMarkers.map(marker => [marker.id, { child: new Map(), any: new Map() }]));
+  const index: MarkerIndex = new Map(linguisticMarkers.map(marker => [marker.id, { child: new Map(), aiChild: new Map(), any: new Map() }]));
   for (const session of sessions) {
     const defaultTx = getDefaultTranscript(session);
     const passages = defaultTx?.passages ?? session.transcript;
@@ -211,7 +242,7 @@ function buildIndex(sessions: Session[]): MarkerIndex {
 }
 
 function buildWidenedIndex(sessions: Session[]): WidenedMarkerIndex {
-  const index: WidenedMarkerIndex = new Map(linguisticMarkers.map(marker => [marker.id, { child: new Map(), any: new Map() }]));
+  const index: WidenedMarkerIndex = new Map(linguisticMarkers.map(marker => [marker.id, { child: new Map(), aiChild: new Map(), any: new Map() }]));
   for (const session of sessions) {
     const transcripts = session.transcripts?.length
       ? getOrderedSessionTranscripts(session)
@@ -236,20 +267,20 @@ function buildWidenedIndex(sessions: Session[]): WidenedMarkerIndex {
 }
 
 export function makeLinguisticSearch(sessions: Session[]) {
-  // All markers and both scopes are indexed in one pass on first use. Ordinary
+  // All markers and scopes are indexed in one pass on first use. Ordinary
   // search pays no extra cost, and subsequent filter changes don't rescan text.
   let index: MarkerIndex | undefined;
-  return (marker: LinguisticMarkerId, speaker: LinguisticSpeaker = 'child'): ReadonlyMap<string, LinguisticEvidence> => {
+  return (marker: LinguisticMarkerId, scope: LinguisticIndexScope = 'child'): ReadonlyMap<string, LinguisticEvidence> => {
     index ??= buildIndex(sessions);
-    return index.get(marker)![speaker];
+    return index.get(marker)![scope];
   };
 }
 
 /** Lazy per-transcript linguistic marker index covering every transcript of every session. */
 export function makeWidenedLinguisticSearch(sessions: Session[]) {
   let index: WidenedMarkerIndex | undefined;
-  return (marker: LinguisticMarkerId, speaker: LinguisticSpeaker = 'child'): ReadonlyMap<string, ReadonlyMap<string, LinguisticEvidence>> => {
+  return (marker: LinguisticMarkerId, scope: LinguisticIndexScope = 'child'): ReadonlyMap<string, ReadonlyMap<string, LinguisticEvidence>> => {
     index ??= buildWidenedIndex(sessions);
-    return index.get(marker)![speaker];
+    return index.get(marker)![scope];
   };
 }

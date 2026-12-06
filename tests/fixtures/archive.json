@@ -37,14 +37,14 @@
           "description": "The child tests the blue locomotive on the bridge and asks where the express stops.",
           "start": 2,
           "end": 10,
-          "locator": "Source CHAT lines 8–12"
+          "locator": "Source CHAT lines 8\u201312"
         },
         {
           "title": "Counting station lanterns",
           "description": "An untimed remark near the end of play asking for three lanterns by the station.",
           "start": null,
           "end": null,
-          "locator": "Source CHAT lines 12–13"
+          "locator": "Source CHAT lines 12\u201313"
         }
       ],
       "limits": [
@@ -158,7 +158,7 @@
           "description": "Imagining a brass periscope spotting pebbles and paper boats in the courtyard.",
           "start": 1,
           "end": 8,
-          "locator": "Source CHAT lines 6–8"
+          "locator": "Source CHAT lines 6\u20138"
         }
       ],
       "limits": [
@@ -238,14 +238,14 @@
           "description": "Ringing three windowsill bells to guide the imaginary morning ferry.",
           "start": 2,
           "end": 9,
-          "locator": "Source JSON segments 0–1 (zero-based)"
+          "locator": "Source JSON segments 0\u20131 (zero-based)"
         },
         {
           "title": "Folding the lantern roof",
           "description": "An untimed note about taping a paper cone onto the cardboard tower.",
           "start": null,
           "end": null,
-          "locator": "Source JSON segments 1–2 (zero-based)"
+          "locator": "Source JSON segments 1\u20132 (zero-based)"
         }
       ],
       "limits": [
@@ -312,7 +312,7 @@
           "description": "Testing how fast the paper pinwheel turns near the balcony railing.",
           "start": 0,
           "end": 9,
-          "locator": "Source JSON segments 0–1 (zero-based)"
+          "locator": "Source JSON segments 0\u20131 (zero-based)"
         }
       ],
       "limits": [
@@ -366,17 +366,17 @@
           ],
           "passages": [
             {
-              "text": "Spin the paper pinwheel on the porch railing.",
+              "text": "I spin the paper pinwheel on the porch railing.",
               "start": 0,
               "end": 4,
-              "speaker": "Child · AI label",
+              "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai"
             },
             {
               "text": "A brisk breeze spins the painted pinwheel faster now.",
               "start": 4,
               "end": 9,
-              "speaker": "Father · AI label",
+              "speaker": "Father \u00b7 AI label",
               "speakerKind": "ai"
             },
             {
@@ -387,7 +387,7 @@
               "speakerKind": "ai"
             }
           ],
-          "sourceSha256": "19eefafa78945737d98343b13cd74e0f85b21656433c1f9fa9f57f6b801869e1",
+          "sourceSha256": "b3907ca44a6f98fd903676b6031c60ca31b300ce2f0ce711be26eae8291d1c43",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "base",
@@ -398,7 +398,7 @@
             "insideMeasuredAgeRange": false,
             "measuredAgeMin": "1;03.27",
             "measuredAgeMax": "2;01.03",
-            "ageRangeDisclosure": "Outside measured age range (1;03.27–2;01.03); accuracy not measured at this age.",
+            "ageRangeDisclosure": "Outside measured age range (1;03.27\u20132;01.03); accuracy not measured at this age.",
             "baseModelXxxCaveat": "This transcript was produced by the base model, which cannot emit unintelligible-speech markers (xxx) or child invented-form markers (@c). The absence of xxx never implies that the speech was intelligible.",
             "accuracy": null,
             "modelAgreement": null,
@@ -431,7 +431,7 @@
           "description": "Two untimed utterances naming a paper telescope and a compass star.",
           "start": null,
           "end": null,
-          "locator": "Source CHAT lines 6–8"
+          "locator": "Source CHAT lines 6\u20138"
         }
       ],
       "limits": [
@@ -504,7 +504,7 @@
           "description": "Winding the tin carousel and counting each painted horse on the brass ring.",
           "start": 0,
           "end": 7,
-          "locator": "Source CHAT lines 6–7"
+          "locator": "Source CHAT lines 6\u20137"
         }
       ],
       "limits": [
@@ -571,21 +571,21 @@
           ],
           "passages": [
             {
-              "speaker": "Child · AI label",
+              "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai",
               "text": "wind the tin carousel!",
               "start": 0,
               "end": 3
             },
             {
-              "speaker": "Father · AI label",
+              "speaker": "Father \u00b7 AI label",
               "speakerKind": "ai",
               "text": "count the painted horses with me.",
               "start": 3,
               "end": 7
             },
             {
-              "speaker": "Other speaker · AI label",
+              "speaker": "Other speaker \u00b7 AI label",
               "speakerKind": "ai",
               "text": "hear the music box chime?",
               "start": 7,
@@ -597,9 +597,16 @@
               "text": "xxx copper rattle@c.",
               "start": 10,
               "end": 12
+            },
+            {
+              "speaker": "Child \u00b7 AI label",
+              "speakerKind": "ai",
+              "text": "no I like that painted horse!",
+              "start": 12,
+              "end": 16
             }
           ],
-          "sourceSha256": "852bd5e4e7c72685fc6ae434ad3ad6fc37e56cc4c5732d5c8032831e7bf4ae10",
+          "sourceSha256": "3c31153ef909da58b3dd40468f27b76469649f2594434b4ccc330751870c9aaf",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "fine_tuned",
@@ -610,7 +617,7 @@
             "insideMeasuredAgeRange": true,
             "measuredAgeMin": "1;03.27",
             "measuredAgeMax": "2;01.03",
-            "ageRangeDisclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+            "ageRangeDisclosure": "Inside measured age range (1;03.27\u20132;01.03); unreviewed evaluated AI.",
             "baseModelXxxCaveat": null,
             "accuracy": {
               "sourceSplit": "locked_test",
@@ -687,11 +694,11 @@
           "description": "Unrolling cotton twine as the paper kite rises above the garden hedge.",
           "start": 0,
           "end": 9,
-          "locator": "Source JSON segments 0–1 (zero-based)"
+          "locator": "Source JSON segments 0\u20131 (zero-based)"
         }
       ],
       "limits": [
-        "Invented v2 fixture session inside the measured age range (1;03.27–2;01.03) with primary and comparison transcripts.",
+        "Invented v2 fixture session inside the measured age range (1;03.27\u20132;01.03) with primary and comparison transcripts.",
         "Invented local AI draft fixture; displayed age is inferred from the filename stem and calendar dates are never inferred."
       ],
       "association": "Invented multi-transcript v2 fixture pairing v1 (original), v2-primary (fine-tuned default), and v2-comparison (base model).",
@@ -753,14 +760,14 @@
           ],
           "passages": [
             {
-              "speaker": "Child · AI label",
+              "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai",
               "text": "hold the crimson kite@c twine!",
               "start": 0,
               "end": 4
             },
             {
-              "speaker": "Father · AI label",
+              "speaker": "Father \u00b7 AI label",
               "speakerKind": "ai",
               "text": "watch the paper kite soar above the clover lawn.",
               "start": 4,
@@ -772,9 +779,23 @@
               "text": "xxx gust near the willow.",
               "start": 9,
               "end": 12
+            },
+            {
+              "speaker": "Child \u00b7 AI label",
+              "speakerKind": "ai",
+              "text": "no I see my kite@c there!",
+              "start": 12,
+              "end": 16
+            },
+            {
+              "speaker": "Other speaker \u00b7 AI label",
+              "speakerKind": "ai",
+              "text": "where is the robin?",
+              "start": 16,
+              "end": 19
             }
           ],
-          "sourceSha256": "dc40dd754bab49c99e02f351df768d9c359c0467653e197a4471637389f3bbb2",
+          "sourceSha256": "e47dc80b5d19aca24c227ea713c288b6564f3d70d097b7d9c8d59b4bf8fca567",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "fine_tuned",
@@ -785,7 +806,7 @@
             "insideMeasuredAgeRange": true,
             "measuredAgeMin": "1;03.27",
             "measuredAgeMax": "2;01.03",
-            "ageRangeDisclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+            "ageRangeDisclosure": "Inside measured age range (1;03.27\u20132;01.03); unreviewed evaluated AI.",
             "baseModelXxxCaveat": null,
             "accuracy": {
               "sourceSplit": "locked_test",
@@ -870,14 +891,14 @@
           ],
           "passages": [
             {
-              "speaker": "Child · AI label",
+              "speaker": "Child \u00b7 AI label",
               "speakerKind": "ai",
               "text": "hold the crimson kite twine!",
               "start": 0,
               "end": 4
             },
             {
-              "speaker": "Father · AI label",
+              "speaker": "Father \u00b7 AI label",
               "speakerKind": "ai",
               "text": "watch the paper kite soar above the clover lawn.",
               "start": 4,
@@ -889,9 +910,23 @@
               "text": "gust near the willow.",
               "start": 9,
               "end": 12
+            },
+            {
+              "speaker": "Child \u00b7 AI label",
+              "speakerKind": "ai",
+              "text": "no I see my kite there!",
+              "start": 12,
+              "end": 16
+            },
+            {
+              "speaker": "Other speaker \u00b7 AI label",
+              "speakerKind": "ai",
+              "text": "where is the robin?",
+              "start": 16,
+              "end": 19
             }
           ],
-          "sourceSha256": "2ddb628b4a19beb4d76d41779e291fd0961c09246e5a12f7229340597b544b44",
+          "sourceSha256": "9a08db90517fc545fa51582e370570d312e9f5f27c5722cb698d01112aedfd61",
           "v2": {
             "reviewStatus": "unreviewed_evaluated_ai",
             "modelKind": "base",
@@ -902,7 +937,7 @@
             "insideMeasuredAgeRange": true,
             "measuredAgeMin": "1;03.27",
             "measuredAgeMax": "2;01.03",
-            "ageRangeDisclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+            "ageRangeDisclosure": "Inside measured age range (1;03.27\u20132;01.03); unreviewed evaluated AI.",
             "baseModelXxxCaveat": "This transcript was produced by the base model, which cannot emit unintelligible-speech markers (xxx) or child invented-form markers (@c). The absence of xxx never implies that the speech was intelligible.",
             "accuracy": {
               "sourceSplit": "locked_test",
@@ -1015,7 +1050,7 @@
       "title": "Sources and methods",
       "description": "Explains transcript origins, source ages, filename-inferred ages, and fixture limits.",
       "category": "guide",
-      "markdown": "# Sources and methods\n\nThis invented fixture document explains how transcript origins, generations, gates, measured age range, comparison transcripts, model agreement, cloud staging, source ages, and filename-inferred ages are kept distinct in the automated test collection.\n\n## Generations, gates, and cloud staging\n\n- **Generation v1 (generated locally):** Whisper speech-recognition drafts generated locally on a Mac with no speaker attribution.\n- **Generation v2 (evaluated AI):** Produced on Google Colab GPUs using one temporary, SHA-256-verified Google Drive staging copy holding only the needed recordings and archived CHAT text (no app credentials or privacy configuration; deleted at ship; ADR 0007). Uses minimal CHAT spoken forms (`xxx`, `@c`, no analysis tiers) and AI speaker labels (`Child · AI label`, `Father · AI label`, `Other speaker · AI label`, `Unknown speaker` abstention).\n- **Ship gates and measured age range:** Evaluated on a day-level split (32 train, 7 tune, 8 locked test days) against beat-baseline, do-no-harm, and >=95% Child/Father precision gates. Accuracy is measured only within `1;03.27–2;01.03`; older sessions disclose `\"accuracy not measured at this age\"` and pair a base-model primary transcript (which cannot emit `xxx` or `@c`) with a fine-tuned **comparison transcript** and **model agreement** consistency diagnostic.\n- **Evaluation transcripts:** On locked-test-day sessions, generation-v2 evaluation transcripts appear as labelled exhibits beside the archived research transcript and are never the default.\n\n## Ages and dates\n\n- **Source ages:** Archived research transcripts may record the child's age directly in their CHAT metadata (`years;months.days`).\n- **Inferred ages:** When a session has no source age, the collection may display an inferred age parsed from a six-digit filename stem, always visibly labelled *(inferred from filename)* and stored separately from source ages.\n- **Dates are never inferred:** Calendar dates appear only where established by source metadata and are never derived from filenames.\n",
+      "markdown": "# Sources and methods\n\nThis invented fixture document explains how transcript origins, generations, gates, measured age range, comparison transcripts, model agreement, cloud staging, source ages, and filename-inferred ages are kept distinct in the automated test collection.\n\n## Generations, gates, and cloud staging\n\n- **Generation v1 (generated locally):** Whisper speech-recognition drafts generated locally on a Mac with no speaker attribution.\n- **Generation v2 (evaluated AI):** Produced on Google Colab GPUs using one temporary, SHA-256-verified Google Drive staging copy holding only the needed recordings and archived CHAT text (no app credentials or privacy configuration; deleted at ship; ADR 0007). Uses minimal CHAT spoken forms (`xxx`, `@c`, no analysis tiers) and AI speaker labels (`Child \u00b7 AI label`, `Father \u00b7 AI label`, `Other speaker \u00b7 AI label`, `Unknown speaker` abstention).\n- **Ship gates and measured age range:** Evaluated on a day-level split (32 train, 7 tune, 8 locked test days) against beat-baseline, do-no-harm, and >=95% Child/Father precision gates. Accuracy is measured only within `1;03.27\u20132;01.03`; older sessions disclose `\"accuracy not measured at this age\"` and pair a base-model primary transcript (which cannot emit `xxx` or `@c`) with a fine-tuned **comparison transcript** and **model agreement** consistency diagnostic.\n- **Evaluation transcripts:** On locked-test-day sessions, generation-v2 evaluation transcripts appear as labelled exhibits beside the archived research transcript and are never the default.\n\n## Ages and dates\n\n- **Source ages:** Archived research transcripts may record the child's age directly in their CHAT metadata (`years;months.days`).\n- **Inferred ages:** When a session has no source age, the collection may display an inferred age parsed from a six-digit filename stem, always visibly labelled *(inferred from filename)* and stored separately from source ages.\n- **Dates are never inferred:** Calendar dates appear only where established by source metadata and are never derived from filenames.\n",
       "assets": [
         {
           "id": "fixture-doc-methods-md",
@@ -1094,8 +1129,8 @@
       "pathname": "archive/v1/files/020912-v2.txt",
       "name": "020912-v2.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 245,
-      "sha256": "19eefafa78945737d98343b13cd74e0f85b21656433c1f9fa9f57f6b801869e1"
+      "bytes": 247,
+      "sha256": "b3907ca44a6f98fd903676b6031c60ca31b300ce2f0ce711be26eae8291d1c43"
     },
     "fixture-source-observatory-cha": {
       "pathname": "archive/v1/files/011103.cha",
@@ -1143,22 +1178,22 @@
       "pathname": "archive/v1/files/010922-eval.cha",
       "name": "010922-eval.cha",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1287,
-      "sha256": "852bd5e4e7c72685fc6ae434ad3ad6fc37e56cc4c5732d5c8032831e7bf4ae10"
+      "bytes": 1338,
+      "sha256": "3c31153ef909da58b3dd40468f27b76469649f2594434b4ccc330751870c9aaf"
     },
     "fixture-source-carousel-eval-txt": {
       "pathname": "archive/v1/files/010922-eval.txt",
       "name": "010922-eval.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1197,
-      "sha256": "4cc0fd0563286fa3c99fe4604a9e8a08c640afa70921300295526b94bb213680"
+      "bytes": 1277,
+      "sha256": "8208bb25f08daec0f895146d3a87edcf902776a5b8b699f39bb262d323314a43"
     },
     "fixture-source-carousel-eval-json": {
       "pathname": "archive/v1/files/010922-eval.json",
       "name": "010922-eval.json",
       "contentType": "application/json",
-      "bytes": 7110,
-      "sha256": "308d7fb6878b5b78249936561015b24008b3eff27912ae51a8d489a622962832"
+      "bytes": 7886,
+      "sha256": "0ba586dcd1a2af40976e7f567b48256964176e2ee7263d4b956dddfa6f06da34"
     },
     "fixture-source-kite-v1-json": {
       "pathname": "archive/v1/files/010514-v1.json",
@@ -1171,43 +1206,43 @@
       "pathname": "archive/v1/files/010514-v2-primary.cha",
       "name": "010514-v2-primary.cha",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1156,
-      "sha256": "dc40dd754bab49c99e02f351df768d9c359c0467653e197a4471637389f3bbb2"
+      "bytes": 1244,
+      "sha256": "e47dc80b5d19aca24c227ea713c288b6564f3d70d097b7d9c8d59b4bf8fca567"
     },
     "fixture-source-kite-p-txt": {
       "pathname": "archive/v1/files/010514-v2-primary.txt",
       "name": "010514-v2-primary.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1039,
-      "sha256": "3a8f9f0492a11e83ee86e105aa834602ee3a9a04899d2348d3b981e41ec63337"
+      "bytes": 1193,
+      "sha256": "20de85081886d7761f699d8fe04bc22dd1bfb91589bb0f296049d426fd91c8a2"
     },
     "fixture-source-kite-p-json": {
       "pathname": "archive/v1/files/010514-v2-primary.json",
       "name": "010514-v2-primary.json",
       "contentType": "application/json",
-      "bytes": 6734,
-      "sha256": "99b259801b809b00270b3536e803d67465376c20a8b412295290e05d2cf2ff73"
+      "bytes": 8266,
+      "sha256": "db81273864f538faceef1ee67061819cc666e681dfe169aa550458a6ffccf733"
     },
     "fixture-source-kite-c-cha": {
       "pathname": "archive/v1/files/010514-v2-cmp.cha",
       "name": "010514-v2-cmp.cha",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1367,
-      "sha256": "2ddb628b4a19beb4d76d41779e291fd0961c09246e5a12f7229340597b544b44"
+      "bytes": 1453,
+      "sha256": "9a08db90517fc545fa51582e370570d312e9f5f27c5722cb698d01112aedfd61"
     },
     "fixture-source-kite-c-txt": {
       "pathname": "archive/v1/files/010514-v2-cmp.txt",
       "name": "010514-v2-cmp.txt",
       "contentType": "text/plain; charset=utf-8",
-      "bytes": 1257,
-      "sha256": "174e045168564a9050b68e895e0de13c0794be66b65323ad1b7a9d9085de3207"
+      "bytes": 1409,
+      "sha256": "a5af9029589626b18c198eae2337a80fd2f24d0c3b0c55af00b93a872f04e4b7"
     },
     "fixture-source-kite-c-json": {
       "pathname": "archive/v1/files/010514-v2-cmp.json",
       "name": "010514-v2-cmp.json",
       "contentType": "application/json",
-      "bytes": 6882,
-      "sha256": "41a5d19775fca8495f08405d7082190f7faa147b0c6d6e9dea657c2180a9e3f5"
+      "bytes": 8411,
+      "sha256": "dd90993faa96a0a6f76de88c1aeabd6746b752ff39dc5d7254d816e28e0945c0"
     }
   }
 }

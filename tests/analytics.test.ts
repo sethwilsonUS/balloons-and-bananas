@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ANALYTICS_ORIGIN, analyticsCollectorBody, sanitizeAnalyticsUrl, sanitizeArchiveEvent } from '../src/lib/analytics-policy';
+import { ANALYTICS_ORIGIN, analyticsCollectorBody, buildSearchCompletedProperties, sanitizeAnalyticsUrl, sanitizeArchiveEvent } from '../src/lib/analytics-policy';
 import { POST } from '../src/app/api/analytics/[kind]/route';
 
 const RECORDING = 'archive-010101';
@@ -64,22 +64,30 @@ test('event allowlist rejects arbitrary text in known fields and oversized/nonfi
   assert.equal(sanitizeArchiveEvent('audio_error', { recordingId: RECORDING, errorCode: 'private error message' }), null);
   assert.equal(sanitizeArchiveEvent('audio_start', { origin: 'archived_research' }), null);
 
-  // Concordance view and widened search boolean are allowlisted without permitting arbitrary view names or query text.
+  // Concordance view, widened search, and AI-attributed child speech booleans are allowlisted without permitting arbitrary text.
   assert.deepEqual(
     sanitizeArchiveEvent('view_changed', { view: 'concordance' }),
     { name: 'view_changed', properties: { view: 'concordance' } },
   );
   assert.deepEqual(
-    sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'concordance', widened: true, query: 'private-words' }),
-    { name: 'search_completed', properties: { results: 5, queryLength: 10, view: 'concordance', widened: true } },
+    sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'concordance', widened: true, aiChild: true, query: 'private-words' }),
+    { name: 'search_completed', properties: { results: 5, queryLength: 10, view: 'concordance', widened: true, aiChild: true } },
   );
-  for (const badWidened of ['true', 'v1', 'private-query', 1, null]) {
+  for (const badBool of ['true', 'v1', 'Child · AI label', 'private-query', 1, null]) {
     assert.equal(
-      sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'details', widened: badWidened }),
+      sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'details', widened: badBool }),
       null,
     );
     assert.equal(
-      sanitizeArchiveEvent('filter_changed', { filter: 'widened', value: badWidened }),
+      sanitizeArchiveEvent('search_completed', { results: 5, queryLength: 10, view: 'details', aiChild: badBool }),
+      null,
+    );
+    assert.equal(
+      sanitizeArchiveEvent('filter_changed', { filter: 'widened', value: badBool }),
+      null,
+    );
+    assert.equal(
+      sanitizeArchiveEvent('filter_changed', { filter: 'aiChild', value: badBool }),
       null,
     );
   }
@@ -90,6 +98,14 @@ test('event allowlist rejects arbitrary text in known fields and oversized/nonfi
   assert.deepEqual(
     sanitizeArchiveEvent('filter_changed', { filter: 'widened', value: false }),
     { name: 'filter_changed', properties: { filter: 'widened', value: false } },
+  );
+  assert.deepEqual(
+    sanitizeArchiveEvent('filter_changed', { filter: 'aiChild', value: true }),
+    { name: 'filter_changed', properties: { filter: 'aiChild', value: true } },
+  );
+  assert.deepEqual(
+    sanitizeArchiveEvent('filter_changed', { filter: 'aiChild', value: false }),
+    { name: 'filter_changed', properties: { filter: 'aiChild', value: false } },
   );
   assert.equal(sanitizeArchiveEvent('filter_changed', { filter: 'theme', value: true }), null);
   assert.deepEqual(
@@ -190,6 +206,27 @@ test('Pro events fit two properties and Plus expands to eight without changing c
   assert.equal('ed' in plusWithWidenedTheme && Object.keys(plusWithWidenedTheme.ed).length, 8);
   assert.equal('ed' in plusWithWidenedTheme && plusWithWidenedTheme.ed.widened, true);
   assert.equal('ed' in plusWithWidenedTheme && plusWithWidenedTheme.ed.theme, 'Learning and questions');
+
+  // Client payload helper bounds search_completed to Plus's 8-property limit so aiChild boolean is never truncated.
+  const clientProps = buildSearchCompletedProperties({
+    results: 4,
+    queryLength: 12,
+    wordCount: 3,
+    page: 2,
+    view: 'concordance',
+    widened: true,
+    aiChild: true,
+    origin: 'local_ai_draft',
+    marker: 'first-person',
+    theme: 'Outings and nature',
+  });
+  assert.equal(Object.keys(clientProps).length, 8);
+  assert.equal(typeof clientProps.aiChild, 'boolean');
+  assert.equal(clientProps.aiChild, true);
+  const plusClientBody = analyticsCollectorBody('event', { en: 'search_completed', ed: clientProps }, 8)!;
+  assert.equal('ed' in plusClientBody && Object.keys(plusClientBody.ed).length, 8);
+  assert.equal('ed' in plusClientBody && plusClientBody.ed.aiChild, true);
+  assert.equal('ed' in plusClientBody && plusClientBody.ed.marker, 'first-person');
 });
 
 test('virtual page sanitizer never retains unrecognized paths, query strings or hashes', () => {

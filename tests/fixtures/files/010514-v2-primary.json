@@ -10,7 +10,7 @@
     "rel_stem": "0wav/010514",
     "input_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "size_bytes": 1024,
-    "duration_ms": 12000,
+    "duration_ms": 19000,
     "inferred_age": "1;05.14",
     "inferred_age_source": "filename_inferred",
     "inside_measured_age_range": true,
@@ -41,14 +41,14 @@
     "run_commit_sha": "0000000",
     "outputs": {
       "chat_rel_path": "primary/0wav/010514.cha",
-      "chat_sha256": "dc40dd754bab49c99e02f351df768d9c359c0467653e197a4471637389f3bbb2",
+      "chat_sha256": "e47dc80b5d19aca24c227ea713c288b6564f3d70d097b7d9c8d59b4bf8fca567",
       "readable_rel_path": "primary/0wav/010514.txt",
-      "readable_sha256": "3a8f9f0492a11e83ee86e105aa834602ee3a9a04899d2348d3b981e41ec63337"
+      "readable_sha256": "20de85081886d7761f699d8fe04bc22dd1bfb91589bb0f296049d426fd91c8a2"
     }
   },
   "disclosures": {
     "evaluated_ai_notice": "EVALUATED AI TRANSCRIPT (collection AI draft, generation v2): Unreviewed machine transcription and AI speaker attribution (ADR 0004).",
-    "age_range_disclosure": "Inside measured age range (1;03.27–2;01.03); unreviewed evaluated AI.",
+    "age_range_disclosure": "Inside measured age range (1;03.27\u20132;01.03); unreviewed evaluated AI.",
     "base_model_xxx_caveat": null,
     "word_timings_unmeasured": true,
     "word_timings_caveat": "Word-level timings are unmeasured (ADR 0013)."
@@ -70,7 +70,7 @@
       "min_age": "1;03.27",
       "max_age": "2;01.03",
       "inferred_age": "1;05.14",
-      "disclosure": "Inside measured age range (1;03.27–2;01.03)."
+      "disclosure": "Inside measured age range (1;03.27\u20132;01.03)."
     },
     "accuracy": {
       "source_split": "locked_test",
@@ -127,14 +127,14 @@
   },
   "evaluation_exhibit": null,
   "speaker_summary": {
-    "total_utterances": 3,
+    "total_utterances": 5,
     "counts": {
-      "Child": 1,
+      "Child": 2,
       "Father": 1,
-      "Other speaker": 0,
+      "Other speaker": 1,
       "Unknown speaker": 1
     },
-    "unknown_abstention_rate": 0.3333
+    "unknown_abstention_rate": 0.2
   },
   "utterances": [
     {
@@ -210,6 +210,58 @@
       },
       "speaker_abstained": true,
       "abstention_reason": "below_calibrated_threshold",
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 4,
+      "start_ms": 12000,
+      "end_ms": 16000,
+      "duration_ms": 4000,
+      "text": "no I see my kite@c there",
+      "terminator": "!",
+      "raw_asr_text": "no I see my kite@c there!",
+      "contains_xxx": false,
+      "contains_c": true,
+      "ai_speaker_label": "Child",
+      "readable_speaker_label": "Child (AI label)",
+      "chat_participant_code": "AIC",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.96,
+        "Father": 0.02,
+        "Other": 0.02
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
+      "overlap_ratio": 0.0,
+      "segment_source": "synthetic_fixture",
+      "word_timings_unmeasured": true,
+      "word_timings": []
+    },
+    {
+      "passage_number": 5,
+      "start_ms": 16000,
+      "end_ms": 19000,
+      "duration_ms": 3000,
+      "text": "where is the robin",
+      "terminator": "?",
+      "raw_asr_text": "where is the robin?",
+      "contains_xxx": false,
+      "contains_c": false,
+      "ai_speaker_label": "Other speaker",
+      "readable_speaker_label": "Other speaker (AI label)",
+      "chat_participant_code": "AIO",
+      "speaker_confidence": 0.96,
+      "speaker_probabilities": {
+        "Child": 0.02,
+        "Father": 0.02,
+        "Other": 0.96
+      },
+      "speaker_abstained": false,
+      "abstention_reason": null,
       "overlap_ratio": 0.0,
       "segment_source": "synthetic_fixture",
       "word_timings_unmeasured": true,

@@ -86,15 +86,26 @@ export function formatSearchStatus(
   search: SearchResponse | null,
   busyKind: SearchBusyKind,
   widened = false,
+  aiChild = false,
 ): string {
   if (busyKind === 'search') return 'Searching…';
   if (busyKind === 'view') return 'Updating view…';
   if (!search) return '';
   const scopeSuffix = widened ? ' (all transcripts)' : '';
-  if (!search.total) return `0 results${scopeSuffix}`;
+  if (search.linguisticScopeCounts) {
+    const sc = search.linguisticScopeCounts;
+    const sourceText = `Source child speech: ${sc.sourceChildPassages.toLocaleString()} matching ${sc.sourceChildPassages === 1 ? 'passage' : 'passages'} (${sc.sourceChildSessions.toLocaleString()} ${sc.sourceChildSessions === 1 ? 'session' : 'sessions'})`;
+    const aiText = `AI-attributed child speech: ${sc.aiChildPassages.toLocaleString()} matching ${sc.aiChildPassages === 1 ? 'passage' : 'passages'} (${sc.aiChildSessions.toLocaleString()} ${sc.aiChildSessions === 1 ? 'session' : 'sessions'})`;
+    if (!search.total) return `0 results · ${sourceText} · ${aiText}${scopeSuffix}`;
+    const first = (search.page - 1) * search.pageSize + 1;
+    const last = Math.min(search.page * search.pageSize, search.total);
+    return `${first}–${last} of ${search.total.toLocaleString()} ${search.total === 1 ? 'session' : 'sessions'}${search.pages > 1 ? ` · page ${search.page} of ${search.pages}` : ''} · ${sourceText} · ${aiText}${scopeSuffix}`;
+  }
+  const aiSuffix = aiChild ? ' (AI-attributed child speech enabled)' : '';
+  if (!search.total) return `0 results${scopeSuffix}${aiSuffix}`;
   const first = (search.page - 1) * search.pageSize + 1;
   const last = Math.min(search.page * search.pageSize, search.total);
-  return `${first}–${last} of ${search.total.toLocaleString()} ${search.total === 1 ? 'session' : 'sessions'}${search.pages > 1 ? ` · page ${search.page} of ${search.pages}` : ''}${scopeSuffix}`;
+  return `${first}–${last} of ${search.total.toLocaleString()} ${search.total === 1 ? 'session' : 'sessions'}${search.pages > 1 ? ` · page ${search.page} of ${search.pages}` : ''}${scopeSuffix}${aiSuffix}`;
 }
 
 export function formatConcordanceStatus(
@@ -108,6 +119,15 @@ export function formatConcordanceStatus(
   if (busyKind === 'view') return 'Updating view…';
   if (!concordance) return '';
   const scopeSuffix = widened ? ' (all transcripts)' : '';
+  if (concordance.scopeCounts) {
+    const sc = concordance.scopeCounts;
+    const sourceText = `Source child speech: ${sc.sourceChildPassages.toLocaleString()} matching ${sc.sourceChildPassages === 1 ? 'passage' : 'passages'}`;
+    const aiText = `AI-attributed child speech: ${sc.aiChildPassages.toLocaleString()} matching ${sc.aiChildPassages === 1 ? 'passage' : 'passages'}`;
+    if (!concordance.total) return `0 matching passages · ${sourceText} · ${aiText}${scopeSuffix}`;
+    const first = (concordance.page - 1) * concordance.pageSize + 1;
+    const last = Math.min(concordance.page * concordance.pageSize, concordance.total);
+    return `Rows ${first}–${last}${concordance.pages > 1 ? ` · page ${concordance.page} of ${concordance.pages}` : ''} · ${sourceText} · ${aiText}${scopeSuffix}`;
+  }
   if (!concordance.total) return `0 matching passages${scopeSuffix}`;
   const first = (concordance.page - 1) * concordance.pageSize + 1;
   const last = Math.min(concordance.page * concordance.pageSize, concordance.total);
