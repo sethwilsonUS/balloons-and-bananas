@@ -362,7 +362,7 @@ class MultiTranscriptImporterTests(unittest.TestCase):
         }
         entries = IMPORTER.assemble_session_entries([
             (units[0], base, v1),
-            (units[1], {**base, 'id': 'local-020604-v2', 'slug': slugs['local/020604/v2']}, v2),
+            ({**units[1], 'v2_promote_eligible': True}, {**base, 'id': 'local-020604-v2', 'slug': slugs['local/020604/v2']}, v2),
         ])
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]['slug'], '020604')
@@ -403,7 +403,7 @@ class MultiTranscriptImporterTests(unittest.TestCase):
             'moments': [], 'limits': [], 'association': 'Synthetic',
         }
         entries = IMPORTER.assemble_session_entries([
-            (units[0], {**base, 'slug': slugs['local/020604/v2']}, v2),
+            ({**units[0], 'v2_promote_eligible': True}, {**base, 'slug': slugs['local/020604/v2']}, v2),
             (units[1], {**base, 'slug': slugs['local/020604/v1']}, v1),
         ])
         self.assertEqual(entries[0]['slug'], '020604')
@@ -770,6 +770,9 @@ class V2ContractImporterTests(unittest.TestCase):
                 base_caveat='Base model cannot emit xxx.',
                 accuracy={'source_split': 'locked_test', 'wer': {'estimate': 0.2, 'ci_95': [0.1, 0.3]}, 'cer': {'estimate': 0.1, 'ci_95': [0.05, 0.15]}, 'speaker_precision': {'Child': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}, 'Father': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}}, 'utterance_timing_f1': {'estimate': 0.8, 'ci_95': [0.75, 0.85], 'tolerance_ms': 500}},
             )),
+            ('non-locked_test source_split rejected', dict(
+                accuracy={'source_split': 'tune', 'wer': {'estimate': 0.2, 'ci_95': [0.1, 0.3]}, 'cer': {'estimate': 0.1, 'ci_95': [0.05, 0.15]}, 'speaker_precision': {'Child': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}, 'Father': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}}, 'utterance_timing_f1': {'estimate': 0.8, 'ci_95': [0.75, 0.85], 'tolerance_ms': 500}},
+            )),
             ('base model missing xxx caveat', dict(inferred_age='2;08.10', inside_range=False, model_kind='base', base_caveat=None)),
             ('forbidden ADR 0004 review status', dict(review_status='verified')),
             ('chat sha256 mismatch', dict(corrupt_chat_sha=True)),
@@ -788,6 +791,92 @@ class V2ContractImporterTests(unittest.TestCase):
                             readable_path=txt_p,
                             sidecar_path=json_p,
                         )
+
+    def test_v2_audit_guards_gates_sanitization_metrics_day_split_chat_sync_and_wer_above_one(self) -> None:
+        import json
+        import tempfile
+
+        # 1. Ungated v2 stays non-default in assemble_session_entries (ADR 0012 / ADR 0015)
+        v1 = IMPORTER.build_session_transcript(
+            'local_ai_draft', source_name='010514.json', sources=[], passages=[{'text': 'v1'}], source_sha256='1' * 64,
+        )
+        v2 = IMPORTER.build_session_transcript(
+            'local_ai_draft', transcript_id='v2-primary', generation='v2', role='primary',
+            source_name='010514.cha', sources=[], passages=[{'text': 'v2'}], source_sha256='2' * 64,
+        )
+        base = {
+            'id': 'local-010514', 'slug': '010514', 'legacyId': 'local-010514',
+            'title': 'Synthetic', 'overview': 'Overview', 'topics': [], 'dates': [], 'ages': [],
+            'inferredAge': '1;05.14', 'audio': [], 'preferredAudioId': None,
+            'moments': [], 'limits': [], 'association': 'Synthetic',
+        }
+        ungated = IMPORTER.assemble_session_entries([
+            ({'session_id': 's1', 'unit_id': 'u1', 'is_original': True}, base, v1),
+            ({'session_id': 's1', 'unit_id': 'u2', 'v2_promote_eligible': False}, base, v2),
+        ])
+        self.assertEqual(ungated[0]['defaultTranscriptId'], 'v1')
+        self.assertFalse(IMPORTER.is_v2_gate_approved(None, recording_rel_path='audio/0wav/010514.wav', stem='010514'))
+        self.assertFalse(IMPORTER.is_v2_gate_approved({'gate_passed': False}, recording_rel_path='audio/0wav/010514.wav', stem='010514'))
+        self.assertTrue(IMPORTER.is_v2_gate_approved({'gate_passed': True, 'approved_stems': ['010514']}, recording_rel_path='audio/0wav/010514.wav', stem='010514'))
+
+        # 2. preserved_entry_content still detects mutations when v2 is attached
+        without_v2 = IMPORTER.preserved_entry_content({**base, 'transcripts': [v1], 'defaultTranscriptId': 'v1', 'originalTranscriptId': 'v1'})
+        with_v2 = IMPORTER.preserved_entry_content({**base, 'transcripts': [v1, v2], 'defaultTranscriptId': 'v1', 'originalTranscriptId': 'v1'})
+        self.assertEqual(without_v2, with_v2)
+
+        # 3. sanitize_v2_sidecar removes /Users paths and word_timings; CHAT-vs-JSON sync, metrics by rel_path, WER>1, and day-split checks
+        with tempfile.TemporaryDirectory() as tmp:
+            v2_dir = Path(tmp) / 'transcripts-v2'
+            chat_p, txt_p, json_p = self._write_triple(v2_dir, role='primary')
+            raw = json.loads(json_p.read_text(encoding='utf-8'))
+            raw['models']['speaker_classifier'] = {'path': '/Users/example/local-model.joblib', 'sha256': 'c' * 64}
+            raw['provenance']['chatter_validation'] = {
+                'command': ['/Users/example/.local/bin/chatter', '-cc'],
+                'published_chat_path': '/Users/example/library/transcripts-v2/primary/0wav/010514.cha',
+            }
+            json_p.write_text(json.dumps(raw), encoding='utf-8')
+            metrics_manifest = {
+                'audio/0wav/010514.wav': {
+                    'accuracy': {
+                        'source_split': 'locked_test',
+                        'wer': {'estimate': 1.15, 'ci_95': [1.02, 1.31]},
+                        'cer': {'estimate': 0.55, 'ci_95': [0.48, 0.62]},
+                        'speaker_precision': {'Child': {'estimate': 0.96, 'ci_95': [0.94, 0.98]}, 'Father': {'estimate': 0.96, 'ci_95': [0.94, 0.98]}},
+                        'utterance_timing_f1': {'estimate': 0.88, 'ci_95': [0.85, 0.91], 'tolerance_ms': 500},
+                    }
+                }
+            }
+            records = IMPORTER.discover_v2_records(Path(tmp), v2_dir=v2_dir, metrics_manifest=metrics_manifest)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]['v2_metadata']['accuracy']['wer']['estimate'], 1.15)
+            sanitized_json = json.dumps(records[0]['sanitized_sidecar'])
+            self.assertNotIn('/Users/', sanitized_json)
+            self.assertNotIn('word_timings":', sanitized_json)
+
+            # Unmatched metrics entry fails closed
+            with self.assertRaises(SystemExit):
+                IMPORTER.discover_v2_records(Path(tmp), v2_dir=v2_dir, metrics_manifest={'audio/0wav/missing.wav': {'accuracy': None}})
+
+            # CHAT body vs JSON body mismatch fails closed
+            raw['utterances'][0]['text'] = 'different words altogether'
+            json_p.write_text(json.dumps(raw), encoding='utf-8')
+            with self.assertRaises(SystemExit):
+                IMPORTER.ingest_v2_triple(
+                    role='primary', rel_stem='0wav/010514', v2_rel_prefix='transcripts-v2',
+                    chat_path=chat_p, readable_path=txt_p, sidecar_path=json_p,
+                )
+
+            # day-split validation rejects non-locked_test evaluation stem
+            e_chat, e_txt, e_json = self._write_triple(
+                v2_dir, role='evaluation', stem='010922', rel_stem='0wav/010922', inferred_age='1;09.22',
+                evaluation_exhibit={'is_evaluation_exhibit': True, 'never_default': True, 'locked_test_day': '010922', 'archived_transcript_path': 'transcripts/010922.cha'},
+            )
+            with self.assertRaises(SystemExit):
+                IMPORTER.ingest_v2_triple(
+                    role='evaluation', rel_stem='0wav/010922', v2_rel_prefix='transcripts-v2',
+                    chat_path=e_chat, readable_path=e_txt, sidecar_path=e_json,
+                    day_split={'stems': {'010922': {'split': 'train', 'recording_day': '010922'}}},
+                )
 
 
 if __name__ == '__main__':

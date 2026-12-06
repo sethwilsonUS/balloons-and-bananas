@@ -19,6 +19,13 @@ assert.equal(manifest.bitRate, 128000);
 assert.equal(manifest.copies.length, 128);
 
 const copyIds = new Set(data.entries.flatMap(e => e.audio.filter(a => a.kind === 'listening-copy').map(a => a.id)));
+const v2AssetIds = new Set(
+  data.entries.flatMap(e =>
+    Array.isArray(e.transcripts)
+      ? e.transcripts.filter(t => t.generation === 'v2').flatMap(t => t.sources.map(s => s.id))
+      : [],
+  ),
+);
 const oldHostingNote = 'Original audio is available for playback. Transcript timestamps are navigation aids; audio associations, speech recognition and alignment have not been independently verified by listening.';
 const newHostingNote = 'MP3 audio is available for playback; original files remain available for download. Converted listening copies are labelled separately. Transcript timestamps are navigation aids; audio associations, speech recognition and alignment have not been independently verified by listening.';
 function sourceView(entry) {
@@ -104,10 +111,15 @@ Object.assign(nextAssets[documentId], documentDigest);
 
 data.assets = nextAssets;
 data.generatedAt = new Date().toISOString();
-assert.equal(Object.keys(data.assets).length, 1694);
-assert.equal(nextPlanAssets.length, 1694);
+const legacyAssetCount = Object.keys(data.assets).filter(id => !v2AssetIds.has(id)).length;
+const legacyPlanAssetCount = nextPlanAssets.filter(a => !v2AssetIds.has(a.id)).length;
+const legacyPassagesCount = data.entries.flatMap(e =>
+  Array.isArray(e.transcripts) ? e.transcripts.filter(t => t.generation !== 'v2').flatMap(t => t.passages) : e.transcript,
+).length;
+assert.equal(legacyAssetCount, 1694);
+assert.equal(legacyPlanAssetCount, 1694);
 assert.equal(data.entries.flatMap(e => e.audio).length, 605);
-assert.equal(data.entries.flatMap(e => Array.isArray(e.transcripts) ? e.transcripts.flatMap(t => t.passages) : e.transcript).length, 199950);
+assert.equal(legacyPassagesCount, 199950);
 assert.equal(data.entries.flatMap(e => e.moments).length, 2855);
 for (const original of originals) assert.deepEqual(data.assets[original.id], byId.get(original.id) && Object.fromEntries(
   ['pathname', 'name', 'contentType', 'bytes', 'sha256'].map(k => [k, byId.get(original.id)[k]])));

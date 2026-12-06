@@ -55,6 +55,8 @@ FORBIDDEN_SOURCE_SPEAKER_CODES = frozenset({
 })
 FORBIDDEN_REVIEW_TERMS_RE = re.compile(r'(?<!un)\breviewed\b|\bverified\b|\bresearch[-_ ]grade\b', re.I)
 V2_MINIMAL_CHAT_BULLET_RE = re.compile(r'\x15(\d+)_(\d+)\x15')
+SHA256_HEX_RE = re.compile(r'\A[0-9a-f]{64}\Z')
+BLOCKED_PROMOTION_ROUTER_STATUSES = frozenset({'base_only_pending_finetune_and_gate', 'pending_gate', 'ungated'})
 TRANSCRIPT_DEFAULTS_BY_ORIGIN: dict[str, tuple[str, str | None, str]] = {
     'archived_research': ('archived-research', None, 'source'),
     'talkbank_ai_draft': ('talkbank-ai', None, 'source'),
@@ -294,7 +296,12 @@ def assemble_session_entries(unit_records: list[tuple[dict, dict, dict]]) -> lis
         if archived_item is not None:
             default_item = archived_item
         else:
-            eligible = [item for item in items if item[2]['role'] not in ('comparison', 'evaluation')]
+            eligible = [
+                item
+                for item in items
+                if item[2]['role'] not in ('comparison', 'evaluation')
+                and (item[2].get('generation') != 'v2' or item[0].get('v2_promote_eligible') is True)
+            ]
             primaries = [item for item in eligible if item[2]['role'] == 'primary']
             pool = primaries or eligible
             if not pool:
@@ -524,8 +531,8 @@ def build_age_limits(origin: str, source_dates: list[str], inferred_age: str | N
     return []
 
 
-def preserved_entry_content(entry: dict) -> dict:
-    """Ignore only hosting availability and importer-derived age/slug metadata when checking source/guide preservation."""
+def preserved_entry_content(entry: dict, *, ignore_guide: bool = False) -> dict:
+    """Ignore only hosting availability, importer-derived age/slug metadata, and v2 additions when checking source preservation."""
     derived_notes = {
         'Audio is not hosted in this version. Recording names and transcript timestamps are retained as references to the original collection.',
         'Original audio is available for playback. Transcript timestamps are navigation aids; audio associations, speech recognition and alignment have not been independently verified by listening.',
@@ -536,9 +543,11 @@ def preserved_entry_content(entry: dict) -> dict:
         UNESTABLISHED_LOCAL_AGE_LIMIT,
     }
     ignored_keys = {'inferredAge', 'slug', 'legacyId', 'transcripts', 'defaultTranscriptId', 'originalTranscriptId'}
+    if ignore_guide:
+        ignored_keys |= {'title', 'overview', 'topics', 'moments'}
     normalized = {key: value for key, value in entry.items() if key not in ignored_keys}
     if 'transcripts' in entry:
-        transcripts = entry['transcripts']
+        transcripts = [t for t in entry['transcripts'] if t.get('generation') != 'v2']
         if len(transcripts) == 1:
             transcript = transcripts[0]
             normalized['sourceName'] = transcript['sourceName']
@@ -546,7 +555,7 @@ def preserved_entry_content(entry: dict) -> dict:
             normalized['sources'] = transcript['sources']
             normalized['transcript'] = transcript['passages']
             normalized['sourceSha256'] = transcript['sourceSha256']
-        else:
+        elif transcripts:
             normalized['transcripts'] = transcripts
     return {
         **normalized,
@@ -675,7 +684,20 @@ def parse_v2_minimal_chat(chat_text: str, *, expected_stem: str, source_label: s
             start_ms, end_ms = int(bullet.group(1)), int(bullet.group(2))
             if end_ms <= start_ms:
                 raise SystemExit(f'{source_label}: minimal CHAT utterance has non-positive duration ({start_ms}..{end_ms})')
-            utterances.append({'code': code, 'start_ms': start_ms, 'end_ms': end_ms})
+            raw_content = line.partition(':')[2][:bullet.start() - len(line.partition(':')[0]) - 1].strip()
+            if not raw_content or raw_content[-1] not in ('.', '?', '!'):
+                raise SystemExit(f'{source_label}: minimal CHAT utterance lacks sentence terminator: {line!r}')
+            terminator = raw_content[-1]
+            spoken_body = ' '.join(raw_content[:-1].split())
+            if not spoken_body:
+                raise SystemExit(f'{source_label}: minimal CHAT utterance has empty body: {line!r}')
+            utterances.append({
+                'code': code,
+                'start_ms': start_ms,
+                'end_ms': end_ms,
+                'text': spoken_body,
+                'terminator': terminator,
+            })
 
     if not has_languages or not has_participants or media_value is None:
         raise SystemExit(f'{source_label}: minimal CHAT missing required @Languages, @Participants, or @Media header')
@@ -685,19 +707,27 @@ def parse_v2_minimal_chat(chat_text: str, *, expected_stem: str, source_label: s
     return utterances
 
 
-def _validate_unit_interval(raw: object, *, label: str) -> dict:
+def _validate_bounded_interval(raw: object, *, max_upper: float | None, label: str) -> dict:
     if not isinstance(raw, dict):
         raise SystemExit(f'{label}: metric interval must be an object')
     est = finite(raw.get('estimate'))
     ci = raw.get('ci_95')
-    if est is None or est < 0 or est > 1:
-        raise SystemExit(f'{label}: metric estimate must be finite in [0, 1], got {raw.get("estimate")!r}')
+    if est is None or est < 0 or (max_upper is not None and est > max_upper):
+        raise SystemExit(f'{label}: metric estimate invalid for bounds [0, {max_upper}], got {raw.get("estimate")!r}')
     if not isinstance(ci, list) or len(ci) != 2:
         raise SystemExit(f'{label}: metric ci_95 must be a 2-element list')
     low, high = finite(ci[0]), finite(ci[1])
-    if low is None or high is None or low < 0 or high > 1 or not (low <= est <= high):
+    if low is None or high is None or low < 0 or (max_upper is not None and high > max_upper) or not (low <= est <= high):
         raise SystemExit(f'{label}: invalid ci_95 bounds {ci!r} around estimate {est}')
     return {'estimate': est, 'ci95': [low, high]}
+
+
+def _validate_unit_interval(raw: object, *, label: str) -> dict:
+    return _validate_bounded_interval(raw, max_upper=1.0, label=label)
+
+
+def _validate_non_negative_rate(raw: object, *, label: str) -> dict:
+    return _validate_bounded_interval(raw, max_upper=None, label=label)
 
 
 def _normalize_v2_accuracy(raw: object, *, inside_measured_range: bool, label: str) -> dict | None:
@@ -708,8 +738,8 @@ def _normalize_v2_accuracy(raw: object, *, inside_measured_range: bool, label: s
     if not isinstance(raw, dict):
         raise SystemExit(f'{label}: accuracy must be an object or null')
     source_split = raw.get('source_split')
-    if not isinstance(source_split, str) or not source_split.strip():
-        raise SystemExit(f'{label}: accuracy.source_split must be a non-empty string')
+    if not isinstance(source_split, str) or source_split.strip() != 'locked_test':
+        raise SystemExit(f'{label}: accuracy.source_split must be "locked_test", got {source_split!r}')
     gate_report_path = raw.get('gate_report_path')
     if gate_report_path is not None and (not isinstance(gate_report_path, str) or not gate_report_path.strip()):
         raise SystemExit(f'{label}: accuracy.gate_report_path must be a non-empty string or null')
@@ -724,10 +754,10 @@ def _normalize_v2_accuracy(raw: object, *, inside_measured_range: bool, label: s
     if tol is None or tol <= 0:
         raise SystemExit(f'{label}: utterance_timing_f1.tolerance_ms must be > 0')
     return {
-        'sourceSplit': source_split.strip(),
+        'sourceSplit': 'locked_test',
         'gateReportPath': gate_report_path.strip() if isinstance(gate_report_path, str) else None,
-        'wer': _validate_unit_interval(raw.get('wer'), label=f'{label}.wer'),
-        'cer': _validate_unit_interval(raw.get('cer'), label=f'{label}.cer'),
+        'wer': _validate_non_negative_rate(raw.get('wer'), label=f'{label}.wer'),
+        'cer': _validate_non_negative_rate(raw.get('cer'), label=f'{label}.cer'),
         'speakerPrecision': {
             'Child': _validate_unit_interval(sp.get('Child'), label=f'{label}.speaker_precision.Child'),
             'Father': _validate_unit_interval(sp.get('Father'), label=f'{label}.speaker_precision.Father'),
@@ -785,6 +815,88 @@ def _normalize_v2_model_agreement(raw: object, *, label: str) -> dict | None:
     }
 
 
+def sanitize_v2_sidecar(sidecar: dict, *, role: str, rel_stem: str) -> dict:
+    """Create a reader-safe JSON sidecar copy free of local /Users paths and word timings."""
+    sanitized = json.loads(json.dumps(sidecar, ensure_ascii=False))
+    models = sanitized.get('models')
+    if isinstance(models, dict):
+        clf = models.get('speaker_classifier')
+        if isinstance(clf, dict) and isinstance(clf.get('path'), str):
+            clf['path'] = Path(clf['path']).name if ('/' in clf['path'] or '\\' in clf['path']) else clf['path']
+    prov = sanitized.get('provenance')
+    if isinstance(prov, dict):
+        cv = prov.get('chatter_validation')
+        if isinstance(cv, dict):
+            if isinstance(cv.get('published_chat_path'), str):
+                cv['published_chat_path'] = f'{role}/{rel_stem}.cha'
+            if isinstance(cv.get('command'), list):
+                cv['command'] = [
+                    Path(arg).name if isinstance(arg, str) and ('/Users/' in arg or arg.startswith('/')) else arg
+                    for arg in cv['command']
+                ]
+            elif isinstance(cv.get('command'), str) and '/Users/' in cv['command']:
+                cv['command'] = 'chatter (local path redacted)'
+    if isinstance(sanitized.get('utterances'), list):
+        for utt in sanitized['utterances']:
+            if isinstance(utt, dict):
+                utt.pop('word_timings', None)
+    serialized = json.dumps(sanitized, ensure_ascii=False, allow_nan=False)
+    if '/Users/' in serialized or 'file://' in serialized:
+        raise SystemExit(f'{role}/{rel_stem}.json: sanitized sidecar still contains machine paths')
+    return sanitized
+
+
+def load_v2_guides_by_sha256(path: Path | None) -> dict[str, dict]:
+    """Load ADR 0015 regenerated v2 guides indexed by source transcript SHA-256."""
+    if path is None:
+        return {}
+    by_sha: dict[str, dict] = {}
+    items: list[dict] = []
+    if path.is_dir():
+        for file in sorted(path.rglob('*.json')):
+            if file.is_file():
+                data = load(file)
+                if not isinstance(data, dict):
+                    raise SystemExit(f'Invalid v2 guide object in {file}')
+                items.append(data)
+    else:
+        data = load(path)
+        if isinstance(data, dict) and isinstance(data.get('guides'), list):
+            items.extend(data['guides'])
+        elif isinstance(data, dict):
+            for key, val in data.items():
+                if isinstance(val, dict):
+                    items.append({'source_sha256': val.get('source_sha256') or key, **val})
+        elif isinstance(data, list):
+            items.extend(data)
+        else:
+            raise SystemExit(f'Unsupported v2 guides manifest shape in {path}')
+    for guide in items:
+        sha = str(guide.get('source_sha256') or guide.get('transcript_sha256') or '').strip().lower()
+        if not SHA256_HEX_RE.match(sha):
+            raise SystemExit(f'ADR 0015 guide missing valid 64-hex source_sha256: {guide!r}')
+        if not isinstance(guide.get('overview'), str) or not isinstance(guide.get('topics'), list) or not isinstance(guide.get('moments'), list):
+            raise SystemExit(f'ADR 0015 guide for {sha} missing overview/topics/moments')
+        by_sha[sha] = guide
+    return by_sha
+
+
+def is_v2_gate_approved(gate_manifest: dict | None, *, recording_rel_path: str, stem: str) -> bool:
+    """Return True only when an explicit ADR 0012 gate manifest approves publication."""
+    if not isinstance(gate_manifest, dict):
+        return False
+    passed = gate_manifest.get('gate_passed') is True or gate_manifest.get('passed') is True or gate_manifest.get('status') == 'passed'
+    if not passed:
+        return False
+    approved_recs = gate_manifest.get('approved_recordings')
+    if isinstance(approved_recs, list) and recording_rel_path not in approved_recs:
+        return False
+    approved_stems = gate_manifest.get('approved_stems')
+    if isinstance(approved_stems, list) and stem not in approved_stems:
+        return False
+    return True
+
+
 def ingest_v2_triple(
     *,
     role: str,
@@ -794,6 +906,7 @@ def ingest_v2_triple(
     readable_path: Path,
     sidecar_path: Path,
     external_metrics: dict | None = None,
+    day_split: dict | None = None,
 ) -> dict:
     """Strictly validate one v2 output triple (.cha, .txt, .json) per v2-output-contract.md."""
     label = f'{v2_rel_prefix}/{role}/{rel_stem}.json'
@@ -830,14 +943,24 @@ def ingest_v2_triple(
             raise SystemExit(f'{label}: evaluation_exhibit must mark is_evaluation_exhibit=True and never_default=True')
         locked_day = eval_raw.get('locked_test_day')
         archived_tx = eval_raw.get('archived_transcript_path')
-        if not isinstance(locked_day, str) or not locked_day.strip():
-            raise SystemExit(f'{label}: evaluation_exhibit.locked_test_day must be non-empty')
+        if not isinstance(locked_day, str) or not re.fullmatch(r'\d{6}', locked_day.strip()):
+            raise SystemExit(f'{label}: evaluation_exhibit.locked_test_day must be 6 digits, got {locked_day!r}')
+        locked_day = locked_day.strip()
+        if not chat_path.stem.startswith(locked_day):
+            raise SystemExit(f'{label}: evaluation_exhibit.locked_test_day {locked_day!r} does not match stem {chat_path.stem!r}')
+        if day_split is not None:
+            stems_meta = day_split.get('stems') if isinstance(day_split, dict) else None
+            stem_info = stems_meta.get(chat_path.stem) if isinstance(stems_meta, dict) else None
+            if not isinstance(stem_info, dict) or stem_info.get('split') != 'locked_test':
+                raise SystemExit(f'{label}: stem {chat_path.stem!r} is not in locked_test split in day-split manifest (ADR 0014)')
+            if stem_info.get('recording_day') != locked_day:
+                raise SystemExit(f'{label}: day-split recording_day {stem_info.get("recording_day")!r} != {locked_day!r}')
         if not isinstance(archived_tx, str) or not archived_tx.strip():
             raise SystemExit(f'{label}: evaluation_exhibit.archived_transcript_path must be non-empty')
         evaluation_exhibit = {
             'isEvaluationExhibit': True,
             'neverDefault': True,
-            'lockedTestDay': locked_day.strip(),
+            'lockedTestDay': locked_day,
             'archivedTranscriptPath': archived_tx.strip(),
         }
     elif isinstance(eval_raw, dict) and eval_raw.get('is_evaluation_exhibit') is True:
@@ -855,10 +978,25 @@ def ingest_v2_triple(
     rec_stem = rec.get('stem')
     if not isinstance(rec_stem, str) or rec_stem != chat_path.stem:
         raise SystemExit(f'{label}: recording.stem {rec_stem!r} != {chat_path.stem!r}')
+    input_sha256 = rec.get('input_sha256')
+    if not isinstance(input_sha256, str) or not SHA256_HEX_RE.match(input_sha256.strip().lower()):
+        raise SystemExit(f'{label}: recording.input_sha256 must be 64-char hex, got {input_sha256!r}')
+    input_sha256 = input_sha256.strip().lower()
+
+    if rec.get('measured_age_min') != MEASURED_AGE_MIN or rec.get('measured_age_max') != MEASURED_AGE_MAX:
+        raise SystemExit(f'{label}: unexpected measured age bounds ({rec.get("measured_age_min")!r}..{rec.get("measured_age_max")!r})')
 
     inferred_age = rec.get('inferred_age')
     if inferred_age is not None and not isinstance(inferred_age, str):
         raise SystemExit(f'{label}: recording.inferred_age must be string or null')
+    expected_stem_age = infer_age_from_stem(rec_stem)
+    if inferred_age is not None:
+        norm_inferred = normalize_chat_age(inferred_age)
+        if expected_stem_age is not None and norm_inferred != expected_stem_age:
+            raise SystemExit(f'{label}: recording.inferred_age {inferred_age!r} differs from stem age {expected_stem_age!r}')
+        inferred_age = norm_inferred
+    elif expected_stem_age is not None:
+        raise SystemExit(f'{label}: recording.inferred_age is null despite valid stem age {expected_stem_age!r}')
     inside_range = rec.get('inside_measured_age_range')
     accuracy_measured = rec.get('accuracy_measured_at_age')
     if not isinstance(inside_range, bool) or not isinstance(accuracy_measured, bool):
@@ -872,6 +1010,7 @@ def ingest_v2_triple(
     asr_meta = models.get('asr') if isinstance(models, dict) else None
     if not isinstance(routing, dict) or not isinstance(asr_meta, dict):
         raise SystemExit(f'{label}: missing routing or models.asr metadata')
+    router_status = str(routing.get('router_status') or '').strip()
     model_kind = str(asr_meta.get('variant') or routing.get('selected_kind') or '').strip()
     hf_repo = str(asr_meta.get('hf_repo') or routing.get('hf_repo') or '').strip()
     model_revision = str(asr_meta.get('revision') or routing.get('model_revision') or '').strip()
@@ -966,10 +1105,20 @@ def ingest_v2_triple(
         end_ms = utt.get('end_ms')
         if not isinstance(start_ms, int) or not isinstance(end_ms, int) or end_ms <= start_ms:
             raise SystemExit(f'{label}: utterance {idx} invalid start_ms/end_ms')
+        if start_ms != chat_utt['start_ms'] or end_ms != chat_utt['end_ms']:
+            raise SystemExit(
+                f'{label}: utterance {idx} timestamps ({start_ms}..{end_ms}) disagree with CHAT bullet '
+                f'({chat_utt["start_ms"]}..{chat_utt["end_ms"]})'
+            )
         body = utt.get('text')
         terminator = utt.get('terminator')
         if not isinstance(body, str) or not body.strip() or terminator not in ('.', '?', '!'):
             raise SystemExit(f'{label}: utterance {idx} invalid text/terminator')
+        if ' '.join(body.split()) != chat_utt['text'] or terminator != chat_utt['terminator']:
+            raise SystemExit(
+                f'{label}: utterance {idx} text/terminator ({body.strip()!r}, {terminator!r}) '
+                f'disagrees with CHAT ({chat_utt["text"]!r}, {chat_utt["terminator"]!r})'
+            )
         # ADR 0013: word_timings are never carried into reader passages.
         passages.append({
             'text': f'{body.strip()}{terminator}',
@@ -982,13 +1131,17 @@ def ingest_v2_triple(
     if not passages:
         raise SystemExit(f'{label}: v2 transcript contains zero spoken passages')
 
+    sanitized_sidecar = sanitize_v2_sidecar(sidecar, role=role, rel_stem=rel_stem)
     return {
         'role': role,
         'rel_stem': rel_stem,
         'recording_rel_path': rec_rel_path,
+        'input_sha256': input_sha256,
+        'router_status': router_status,
         'chat_rel_path': f'{v2_rel_prefix}/{role}/{rel_stem}.cha',
         'readable_rel_path': f'{v2_rel_prefix}/{role}/{rel_stem}.txt',
         'sidecar_rel_path': f'{v2_rel_prefix}/{role}/{rel_stem}.json',
+        'sanitized_sidecar': sanitized_sidecar,
         'chat_sha256': chat_sha,
         'readable_sha256': txt_sha,
         'passages': passages,
@@ -1001,8 +1154,8 @@ def ingest_v2_triple(
             'adapterRevision': adapter_revision,
             'inferredAge': inferred_age,
             'insideMeasuredAgeRange': inside_range,
-            'measuredAgeMin': str(rec.get('measured_age_min') or MEASURED_AGE_MIN),
-            'measuredAgeMax': str(rec.get('measured_age_max') or MEASURED_AGE_MAX),
+            'measuredAgeMin': MEASURED_AGE_MIN,
+            'measuredAgeMax': MEASURED_AGE_MAX,
             'ageRangeDisclosure': age_disclosure.strip(),
             'baseModelXxxCaveat': base_caveat_norm,
             'accuracy': accuracy,
@@ -1012,11 +1165,34 @@ def ingest_v2_triple(
     }
 
 
+def _resolve_metrics_entry(
+    metrics_manifest: dict | None,
+    *,
+    role: str,
+    rel_stem: str,
+    recording_rel_path: str | None,
+    used_keys: set[str],
+) -> dict | None:
+    if metrics_manifest is None:
+        return None
+    for candidate in (
+        f'{role}/{rel_stem}',
+        *((f'{role}:{recording_rel_path}',) if recording_rel_path else ()),
+        *((recording_rel_path,) if recording_rel_path else ()),
+        rel_stem,
+    ):
+        if candidate in metrics_manifest and isinstance(metrics_manifest[candidate], dict):
+            used_keys.add(candidate)
+            return metrics_manifest[candidate]
+    return None
+
+
 def discover_v2_records(
     library: Path,
     *,
     v2_dir: Path | None = None,
     metrics_manifest: dict | None = None,
+    day_split: dict | None = None,
 ) -> list[dict]:
     base_dir = (v2_dir if v2_dir is not None else library / 'transcripts-v2').resolve()
     if not base_dir.is_dir():
@@ -1026,6 +1202,7 @@ def discover_v2_records(
         raise SystemExit(f'v2 directory {base_dir} must be a subdirectory of {library_resolved}')
     v2_rel_prefix = base_dir.relative_to(library_resolved).as_posix()
 
+    used_metric_keys: set[str] = set()
     records: list[dict] = []
     for role in VALID_V2_ROLES:
         role_dir = base_dir / role
@@ -1035,9 +1212,15 @@ def discover_v2_records(
             if not sidecar_path.is_file():
                 continue
             rel_stem = sidecar_path.relative_to(role_dir).with_suffix('').as_posix()
-            ext_metrics = None
-            if metrics_manifest is not None:
-                ext_metrics = metrics_manifest.get(f'{role}/{rel_stem}') or metrics_manifest.get(rel_stem)
+            raw_peek = json.loads(sidecar_path.read_text(encoding='utf-8'))
+            rec_rel_path = raw_peek.get('recording', {}).get('rel_path') if isinstance(raw_peek, dict) and isinstance(raw_peek.get('recording'), dict) else None
+            ext_metrics = _resolve_metrics_entry(
+                metrics_manifest,
+                role=role,
+                rel_stem=rel_stem,
+                recording_rel_path=rec_rel_path if isinstance(rec_rel_path, str) else None,
+                used_keys=used_metric_keys,
+            )
             records.append(
                 ingest_v2_triple(
                     role=role,
@@ -1047,8 +1230,18 @@ def discover_v2_records(
                     readable_path=sidecar_path.with_suffix('.txt'),
                     sidecar_path=sidecar_path,
                     external_metrics=ext_metrics,
+                    day_split=day_split,
                 )
             )
+    if metrics_manifest is not None:
+        meta_keys = {'schema_version', 'generated_at_utc', 'split', 'notes'}
+        unmatched = [
+            key
+            for key, value in metrics_manifest.items()
+            if key not in used_metric_keys and key not in meta_keys and isinstance(value, dict)
+        ]
+        if unmatched:
+            raise SystemExit(f'Unmatched v2 metrics manifest entries: {unmatched}')
     return records
 
 
@@ -1171,6 +1364,9 @@ def main() -> None:
     parser.add_argument('--catalog-pathname', default='archive/v2/archive.json')
     parser.add_argument('--v2-dir', type=Path)
     parser.add_argument('--v2-metrics', type=Path)
+    parser.add_argument('--v2-gate-manifest', type=Path)
+    parser.add_argument('--v2-day-split', type=Path)
+    parser.add_argument('--v2-guides', type=Path)
     args = parser.parse_args()
     if not args.catalog_pathname.startswith('archive/') or args.catalog_pathname.startswith('archive/v1/files/'):
         raise SystemExit(f'Invalid --catalog-pathname {args.catalog_pathname!r}: must start with "archive/" and not collide with files')
@@ -1254,10 +1450,29 @@ def main() -> None:
         register('library/' + item['path'], library / item['path'], expected=item['sha256_from_checked_inventory'])
 
     v2_metrics = load(args.v2_metrics.resolve()) if args.v2_metrics else None
-    v2_records = discover_v2_records(library, v2_dir=args.v2_dir, metrics_manifest=v2_metrics)
+    v2_gate_manifest = load(args.v2_gate_manifest.resolve()) if args.v2_gate_manifest else None
+    v2_day_split_path = args.v2_day_split.resolve() if args.v2_day_split else (library / 'tools/v2/manifests/day-split.json')
+    v2_day_split = load(v2_day_split_path) if v2_day_split_path.is_file() else None
+    v2_guides_by_sha = load_v2_guides_by_sha256(args.v2_guides.resolve() if args.v2_guides else None)
+    v2_records = discover_v2_records(
+        library,
+        v2_dir=args.v2_dir,
+        metrics_manifest=v2_metrics,
+        day_split=v2_day_split,
+    )
+    v2_sidecar_exports = output / 'v2-sidecars'
     for v2_item in v2_records:
-        for rel_path in (v2_item['chat_rel_path'], v2_item['readable_rel_path'], v2_item['sidecar_rel_path']):
-            register('library/' + rel_path, library / rel_path)
+        register('library/' + v2_item['chat_rel_path'], library / v2_item['chat_rel_path'])
+        register('library/' + v2_item['readable_rel_path'], library / v2_item['readable_rel_path'])
+        sanitized_export = v2_sidecar_exports / v2_item['role'] / f'{v2_item["rel_stem"]}.json'
+        sanitized_export.parent.mkdir(parents=True, exist_ok=True)
+        atomic_json(sanitized_export, v2_item['sanitized_sidecar'])
+        v2_item['sanitized_sidecar_local_path'] = sanitized_export
+        register(
+            'library/' + v2_item['sidecar_rel_path'],
+            sanitized_export,
+            name=Path(v2_item['sidecar_rel_path']).name,
+        )
 
     slugs_by_unit = resolve_session_slugs(inventory['source_units'])
 
@@ -1440,6 +1655,12 @@ def main() -> None:
                 for audio_rel in unit['audio_paths']:
                     records_by_audio.setdefault(audio_rel, []).append((unit, session_base, transcript_record))
             for v2_item in v2_records:
+                audio_rec = audio_inventory.get(v2_item['recording_rel_path'])
+                if not audio_rec or audio_rec['sha256_from_download_baseline'] != v2_item['input_sha256']:
+                    raise SystemExit(
+                        f'v2 transcript {v2_item["sidecar_rel_path"]} input_sha256 mismatch against '
+                        f'audio inventory baseline for {v2_item["recording_rel_path"]!r}'
+                    )
                 matches = records_by_audio.get(v2_item['recording_rel_path'], [])
                 if len(matches) != 1:
                     raise SystemExit(
@@ -1447,6 +1668,13 @@ def main() -> None:
                         f'matched {len(matches)} session units (expected exactly 1)'
                     )
                 host_unit, host_base, _host_tx = matches[0]
+                host_age = host_base['ages'][0] if host_base['ages'] else host_base['inferredAge']
+                v2_age = v2_item['v2_metadata']['inferredAge']
+                if host_age is not None and v2_age is not None and normalize_chat_age(host_age) != normalize_chat_age(v2_age):
+                    raise SystemExit(
+                        f'v2 transcript {v2_item["sidecar_rel_path"]} age {v2_age!r} disagrees with '
+                        f'host session age {host_age!r}'
+                    )
                 shared_session_id = host_unit.get('session_id') or host_unit['unit_id']
                 host_unit['session_id'] = shared_session_id
                 if not any(u.get('is_original') for u, _b, _t in unit_records if u.get('session_id') == shared_session_id):
@@ -1476,10 +1704,47 @@ def main() -> None:
                         f'Collection AI reading copy (generation v2, {v2_item["role"]}; AI speaker labels)',
                     ),
                     source_file(
-                        paths_to_assets[str((library / v2_item['sidecar_rel_path']).resolve())],
+                        paths_to_assets[str(v2_item['sanitized_sidecar_local_path'].resolve())],
                         f'Collection AI sidecar metadata and disclosures (generation v2, {v2_item["role"]})',
                     ),
                 ]
+                matched_guide = v2_guides_by_sha.get(v2_item['chat_sha256'])
+                promote_eligible = (
+                    v2_item['role'] == 'primary'
+                    and host_unit['provenance'] == 'local_ai_draft'
+                    and v2_item['router_status'] not in BLOCKED_PROMOTION_ROUTER_STATUSES
+                    and is_v2_gate_approved(
+                        v2_gate_manifest,
+                        recording_rel_path=v2_item['recording_rel_path'],
+                        stem=Path(v2_item['rel_stem']).name,
+                    )
+                    and matched_guide is not None
+                )
+                v2_host_base = host_base
+                if promote_eligible and matched_guide is not None:
+                    guide_limits = list(matched_guide.get('source_limits') or [])
+                    generic_limit = 'AI-written guide based on generation-v2 transcript text. Audio has not been independently listened to for this guide.'
+                    if generic_limit not in guide_limits:
+                        guide_limits.insert(0, generic_limit)
+                    guide_limits.insert(0, 'Original audio is available for playback. Transcript timestamps are navigation aids; audio associations, speech recognition and alignment have not been independently verified by listening.' if host_base['audio'] else 'No audio file has a confirmed association with this source.')
+                    guide_limits.extend(build_age_limits('local_ai_draft', host_base['dates'], host_base['inferredAge']))
+                    v2_host_base = {
+                        **host_base,
+                        'title': matched_guide.get('title') or host_base['title'],
+                        'overview': matched_guide['overview'],
+                        'topics': matched_guide['topics'],
+                        'moments': [
+                            {
+                                'title': m['title'],
+                                'description': m['description'],
+                                'start': finite(m.get('start_seconds')),
+                                'end': finite(m.get('end_seconds')),
+                                'locator': locator_text(m['source_locators']),
+                            }
+                            for m in matched_guide['moments']
+                        ],
+                        'limits': guide_limits,
+                    }
                 v2_tx = build_session_transcript(
                     'local_ai_draft',
                     transcript_id=f'v2-{v2_item["role"]}',
@@ -1496,8 +1761,9 @@ def main() -> None:
                     'unit_id': f'{host_unit["unit_id"]}/v2-{v2_item["role"]}',
                     'session_id': shared_session_id,
                     'is_original': False,
+                    'v2_promote_eligible': promote_eligible,
                 }
-                unit_records.append((v2_unit, host_base, v2_tx))
+                unit_records.append((v2_unit, v2_host_base, v2_tx))
 
         entries = assemble_session_entries(unit_records)
         for identifier, sha256, size in hash_futures:
@@ -1567,9 +1833,12 @@ def main() -> None:
         raise ValueError('The orphan or distinct 011119d audio associations changed')
     if entries_by_id['local-0wav-011119d']['slug'] != '011119d' or entries_by_id['local-0extra-82-supp-011119d']['slug'] != '011119d-82-supp':
         raise SystemExit('Approved 011119d slug resolution changed')
-    if previous_data and not v2_records:
-        if [preserved_entry_content(entry) for entry in previous_data['entries']] != [preserved_entry_content(entry) for entry in entries]:
-            raise ValueError('Source, transcript, guide or audio-association content changed beyond hosting availability')
+    if previous_data:
+        for prev_entry, curr_entry in zip(previous_data['entries'], entries):
+            default_tx = entry_default_transcript(curr_entry)
+            ignore_guide = default_tx.get('generation') == 'v2'
+            if preserved_entry_content(prev_entry, ignore_guide=ignore_guide) != preserved_entry_content(curr_entry, ignore_guide=ignore_guide):
+                raise ValueError('Source, transcript, guide or audio-association content changed beyond hosting availability')
     document_ids = {document['id'] for document in documents}
     if document_ids & EXCLUDED_PERSONAL_DOCUMENTS.keys() or removed_assets.keys() & assets.keys():
         raise ValueError('A removed personal document is still in the reader payload')

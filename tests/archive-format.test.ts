@@ -277,6 +277,14 @@ test('parseStoredArchiveData rejects malformed stored payloads and incomplete se
       defaultTranscriptId: 'v1',
       originalTranscriptId: 'v1',
     })]),
+    // Ticket 56: generation 'v2' must carry v2 metadata
+    wrap([validMultiTranscriptSession({
+      transcripts: [
+        validStoredTranscript({ id: 'v2-primary', transcriptOrigin: 'local_ai_draft', generation: 'v2', role: 'primary' }),
+      ],
+      defaultTranscriptId: 'v2-primary',
+      originalTranscriptId: 'v2-primary',
+    })]),
     // Ticket 56: source participant codes are refused on v2 AI transcripts, and v1 rejects speakers
     wrap([validMultiTranscriptSession({
       transcripts: [
@@ -319,7 +327,23 @@ test('parseStoredArchiveData accepts multi-transcript sessions and derives fallb
     generation: 'v2',
     role: 'primary',
     sourceName: 'transcripts-v2/020912-v2.cha',
-    passages: [{ text: 'v2 text' }],
+    passages: [{ text: 'v2 text', speaker: 'Child · AI label', speakerKind: 'ai' }],
+    v2: {
+      reviewStatus: 'unreviewed_evaluated_ai',
+      modelKind: 'base',
+      hfRepo: 'openai/whisper-large-v3',
+      modelRevision: 'synthetic-rev-001',
+      adapterRevision: null,
+      inferredAge: '2;09.12',
+      insideMeasuredAgeRange: false,
+      measuredAgeMin: '1;03.27',
+      measuredAgeMax: '2;01.03',
+      ageRangeDisclosure: 'Outside measured age range (1;03.27–2;01.03); accuracy not measured at this age.',
+      baseModelXxxCaveat: 'Base model cannot emit xxx or @c; absence of xxx never implies intelligible speech.',
+      accuracy: null,
+      modelAgreement: null,
+      evaluationExhibit: null,
+    },
   });
   const parsed = parseStoredArchiveData({
     version: 1,
@@ -342,8 +366,28 @@ test('parseStoredArchiveData accepts multi-transcript sessions and derives fallb
   const session = parsed.sessions[0];
   assert.equal(session.slug, '020912');
   assert.equal(session.sourceName, 'transcripts-v2/020912-v2.cha');
-  assert.deepEqual(session.transcript, [{ text: 'v2 text' }]);
+  assert.deepEqual(session.transcript, [{ text: 'v2 text', speaker: 'Child · AI label', speakerKind: 'ai' }]);
   assert.equal(session.transcripts.length, 2);
   assert.equal(session.defaultTranscriptId, 'v2-primary');
   assert.equal(session.originalTranscriptId, 'v1');
+
+  // Mismatched session age vs v2 inferredAge must fail closed
+  assert.throws(
+    () => parseStoredArchiveData({
+      version: 1,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      entries: [validMultiTranscriptSession({
+        id: 'local-010514',
+        slug: '010514',
+        ages: [],
+        inferredAge: '1;05.14',
+        transcripts: [v2],
+        defaultTranscriptId: 'v2-primary',
+        originalTranscriptId: 'v2-primary',
+      })],
+      documents: [],
+      assets: {},
+    }),
+    /Archive format mismatch/,
+  );
 });

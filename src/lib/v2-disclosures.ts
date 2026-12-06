@@ -1,3 +1,4 @@
+import { compareParsedAges, parseChatAge } from './age';
 import type {
   AiSpeakerDisplayLabel,
   Passage,
@@ -134,10 +135,29 @@ export function isPassageAiSpeaker(
   );
 }
 
-function parseUnitInterval(raw: unknown): TranscriptAccuracyInterval | null {
+const PARSED_MEASURED_MIN = parseChatAge(MEASURED_AGE_MIN)!;
+const PARSED_MEASURED_MAX = parseChatAge(MEASURED_AGE_MAX)!;
+
+/** Return true when `age` parses to full Y;MM.DD inside `1;03.27..2;01.03`. */
+export function isInsideMeasuredAgeRange(age: string | null | undefined): boolean {
+  if (!age) return false;
+  const parsed = parseChatAge(age);
+  if (!parsed || parsed.months === undefined || parsed.days === undefined) return false;
+  return (
+    compareParsedAges(parsed, PARSED_MEASURED_MIN) >= 0
+    && compareParsedAges(parsed, PARSED_MEASURED_MAX) <= 0
+  );
+}
+
+function parseBoundedInterval(raw: unknown, maxUpperBound: number | null): TranscriptAccuracyInterval | null {
   if (!isRecord(raw)) return null;
   const { estimate, ci95 } = raw;
-  if (typeof estimate !== 'number' || !Number.isFinite(estimate) || estimate < 0 || estimate > 1) {
+  if (
+    typeof estimate !== 'number'
+    || !Number.isFinite(estimate)
+    || estimate < 0
+    || (maxUpperBound !== null && estimate > maxUpperBound)
+  ) {
     return null;
   }
   if (!Array.isArray(ci95) || ci95.length !== 2) return null;
@@ -148,7 +168,7 @@ function parseUnitInterval(raw: unknown): TranscriptAccuracyInterval | null {
     || !Number.isFinite(low)
     || !Number.isFinite(high)
     || low < 0
-    || high > 1
+    || (maxUpperBound !== null && high > maxUpperBound)
     || low > estimate
     || estimate > high
   ) {
@@ -157,9 +177,18 @@ function parseUnitInterval(raw: unknown): TranscriptAccuracyInterval | null {
   return { estimate, ci95: [low, high] };
 }
 
+function parseUnitInterval(raw: unknown): TranscriptAccuracyInterval | null {
+  return parseBoundedInterval(raw, 1);
+}
+
+function parseErrorRateInterval(raw: unknown): TranscriptAccuracyInterval | null {
+  // WER and CER can exceed 1.0 when insertions outnumber reference tokens.
+  return parseBoundedInterval(raw, null);
+}
+
 function parseAccuracyMetrics(raw: unknown): TranscriptAccuracyMetrics | null {
   if (!isRecord(raw)) return null;
-  if (typeof raw.sourceSplit !== 'string' || !raw.sourceSplit.trim()) return null;
+  if (typeof raw.sourceSplit !== 'string' || raw.sourceSplit.trim() !== 'locked_test') return null;
   if (
     raw.gateReportPath !== undefined
     && raw.gateReportPath !== null
@@ -167,8 +196,8 @@ function parseAccuracyMetrics(raw: unknown): TranscriptAccuracyMetrics | null {
   ) {
     return null;
   }
-  const wer = parseUnitInterval(raw.wer);
-  const cer = parseUnitInterval(raw.cer);
+  const wer = parseErrorRateInterval(raw.wer);
+  const cer = parseErrorRateInterval(raw.cer);
   if (!wer || !cer) return null;
 
   if (!isRecord(raw.speakerPrecision)) return null;
@@ -312,23 +341,30 @@ export function parseTranscriptV2Metadata(
   ) {
     return null;
   }
-  if (
-    raw.inferredAge !== undefined
-    && raw.inferredAge !== null
-    && (typeof raw.inferredAge !== 'string' || !raw.inferredAge.trim())
-  ) {
-    return null;
+  let normalizedInferredAge: string | null = null;
+  if (raw.inferredAge !== undefined && raw.inferredAge !== null) {
+    if (typeof raw.inferredAge !== 'string' || !raw.inferredAge.trim()) {
+      return null;
+    }
+    const parsedAge = parseChatAge(raw.inferredAge);
+    if (!parsedAge || parsedAge.months === undefined || parsedAge.days === undefined) {
+      return null;
+    }
+    normalizedInferredAge = raw.inferredAge.trim();
   }
   if (typeof raw.insideMeasuredAgeRange !== 'boolean') return null;
   if (
     typeof raw.measuredAgeMin !== 'string'
-    || !raw.measuredAgeMin.trim()
+    || raw.measuredAgeMin.trim() !== MEASURED_AGE_MIN
     || typeof raw.measuredAgeMax !== 'string'
-    || !raw.measuredAgeMax.trim()
+    || raw.measuredAgeMax.trim() !== MEASURED_AGE_MAX
     || typeof raw.ageRangeDisclosure !== 'string'
     || !raw.ageRangeDisclosure.trim()
     || hasForbiddenReviewTerms(raw.ageRangeDisclosure)
   ) {
+    return null;
+  }
+  if (raw.insideMeasuredAgeRange !== isInsideMeasuredAgeRange(normalizedInferredAge)) {
     return null;
   }
 

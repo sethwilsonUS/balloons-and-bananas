@@ -252,13 +252,15 @@ function parseSessionTranscript(raw: unknown): SessionTranscript | null {
     return null;
   }
   let v2: TranscriptV2Metadata | undefined;
-  if (raw.v2 !== undefined) {
-    if (raw.transcriptOrigin !== 'local_ai_draft' || generation !== 'v2') {
+  if (generation === 'v2') {
+    if (raw.transcriptOrigin !== 'local_ai_draft' || raw.v2 === undefined || raw.v2 === null) {
       return null;
     }
     const parsedV2 = parseTranscriptV2Metadata(raw.v2, { role: raw.role });
     if (!parsedV2) return null;
     v2 = parsedV2;
+  } else if (raw.v2 !== undefined && raw.v2 !== null) {
+    return null;
   }
   const sources = parseSourceFileArray(raw.sources);
   const passages = parsePassageArray(raw.passages, { origin: raw.transcriptOrigin, generation });
@@ -419,6 +421,17 @@ function mapStoredSession(raw: unknown): { session: Session; explicitSlug: boole
       && !parsedTranscripts.some(transcript => transcript.transcriptOrigin === 'archived_research')
     ) {
       throw new Error('Archive format mismatch');
+    }
+    const sessionAge = raw.ages[0]?.trim() || (typeof raw.inferredAge === 'string' ? raw.inferredAge.trim() : null);
+    for (const transcript of parsedTranscripts) {
+      if (transcript.v2) {
+        if (sessionAge === null && transcript.v2.insideMeasuredAgeRange) {
+          throw new Error('Archive format mismatch');
+        }
+        if (transcript.v2.inferredAge && sessionAge && transcript.v2.inferredAge !== sessionAge) {
+          throw new Error('Archive format mismatch');
+        }
+      }
     }
     transcripts = parsedTranscripts;
     defaultTranscriptId = raw.defaultTranscriptId;

@@ -1,10 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { setTheme, waitForThemeSettled } from './helpers/theme';
-
-const SCREENSHOT_DIR = '/Users/sethwilson/.gemini/antigravity/brain/e4caf0fb-f741-4a40-94a3-7dcbe1d145a5/screenshots';
 
 async function expectNoSeriousAxeViolations(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -37,12 +33,7 @@ async function auditAllThemes(page: Page, label: string) {
   await setTheme(page, 'light');
 }
 
-function saveScreenshotPath(filename: string): string {
-  fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-  return path.join(SCREENSHOT_DIR, filename);
-}
-
-test('inside and outside measured age range disclosures, comparison model agreement, base-model caveat, and AI speaker labels render accurately and pass axe', async ({ page }) => {
+test('inside and outside measured age range disclosures, comparison model agreement, base-model caveat, and AI speaker labels render accurately and pass axe', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // 1. Inside measured age range + comparison + model agreement (010514-kite)
@@ -84,9 +75,10 @@ test('inside and outside measured age range disclosures, comparison model agreem
   await setTheme(page, 'light');
   await disclosure.scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: saveScreenshotPath('v2-inside-age-disclosure-light.png'),
+    path: testInfo.outputPath('v2-inside-age-disclosure-light.png'),
     fullPage: false,
   });
+  await auditAllThemes(page, '/sessions/010514-kite (v2 primary)');
 
   // Switch to comparison transcript (base model -> ADR 0008 caveat + model agreement)
   await disclosure.getByRole('button', { name: 'Inspect comparison transcript (v2-comparison)' }).click();
@@ -114,14 +106,14 @@ test('inside and outside measured age range disclosures, comparison model agreem
   expect(mobileOverflow).toBeLessThanOrEqual(0);
   await pinwheelDisclosure.scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: saveScreenshotPath('v2-outside-age-mobile.png'),
+    path: testInfo.outputPath('v2-outside-age-mobile.png'),
     fullPage: false,
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await auditAllThemes(page, '/sessions/020912-pinwheel (outside measured age range)');
 });
 
-test('locked-test evaluation transcript surfaces as a secondary exhibit beside archived research, never default, and Concordance distinguishes AI labels', async ({ page }) => {
+test('locked-test evaluation transcript surfaces as a secondary exhibit beside archived research, never default, and Concordance distinguishes AI labels', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // 1. Session opens on archived-research by default (never evaluation)
@@ -163,7 +155,7 @@ test('locked-test evaluation transcript surfaces as a secondary exhibit beside a
   await setTheme(page, 'dark');
   await evalBanner.scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: saveScreenshotPath('v2-evaluation-exhibit-dark.png'),
+    path: testInfo.outputPath('v2-evaluation-exhibit-dark.png'),
     fullPage: false,
   });
   await auditAllThemes(page, '/sessions/010922?transcript=v2-evaluation');

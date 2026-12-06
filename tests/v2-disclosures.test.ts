@@ -162,6 +162,62 @@ test('parseTranscriptV2Metadata enforces measured age range, base caveat, evalua
     ),
     null,
   );
+  // Reject non-locked_test accuracy sourceSplit, mismatched measured age range, or bad WER bounds
+  assert.equal(
+    parseTranscriptV2Metadata(
+      baseV2Payload({
+        accuracy: {
+          ...((baseV2Payload().accuracy as Record<string, unknown>)),
+          sourceSplit: 'tune',
+        },
+      }),
+      { role: 'primary' },
+    ),
+    null,
+  );
+  assert.equal(
+    parseTranscriptV2Metadata(
+      baseV2Payload({
+        inferredAge: '2;09.12',
+        insideMeasuredAgeRange: true,
+      }),
+      { role: 'primary' },
+    ),
+    null,
+  );
+  assert.equal(
+    parseTranscriptV2Metadata(
+      baseV2Payload({
+        inferredAge: null,
+        insideMeasuredAgeRange: true,
+      }),
+      { role: 'primary' },
+    ),
+    null,
+  );
+  assert.equal(
+    parseTranscriptV2Metadata(
+      baseV2Payload({
+        measuredAgeMin: '1;00.00',
+      }),
+      { role: 'primary' },
+    ),
+    null,
+  );
+  // Allow WER/CER above 1.0 when insertions outnumber reference tokens
+  const highWerParsed = parseTranscriptV2Metadata(
+    baseV2Payload({
+      accuracy: {
+        ...((baseV2Payload().accuracy as Record<string, unknown>)),
+        wer: { estimate: 1.15, ci95: [1.02, 1.31] },
+        cer: { estimate: 1.04, ci95: [0.95, 1.12] },
+      },
+    }),
+    { role: 'primary' },
+  );
+  assert.ok(highWerParsed);
+  assert.equal(highWerParsed.accuracy?.wer.estimate, 1.15);
+
   // Reject forbidden ADR 0004 review status or wording
   assert.equal(parseTranscriptV2Metadata(baseV2Payload({ reviewStatus: 'verified' }), { role: 'primary' }), null);
   assert.equal(
