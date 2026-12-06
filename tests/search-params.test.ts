@@ -187,6 +187,14 @@ test('buildSessionHrefFromSearch appends validated returnTo and #p<N> passage an
     '/sessions/020604-local?from=%2Fsearch%3Fq%3Dpier#p3',
   );
   assert.equal(
+    buildSessionHrefFromSearch('020912-pinwheel', {
+      passage: 3,
+      transcript: 'v2-primary',
+      returnTo: '/search?q=silver+ribbon',
+    }),
+    '/sessions/020912-pinwheel?transcript=v2-primary&from=%2Fsearch%3Fq%3Dsilver%2Bribbon#p3',
+  );
+  assert.equal(
     buildSessionHrefFromSearch('010815', { returnTo: '/search' }),
     '/sessions/010815?from=%2Fsearch',
   );
@@ -372,6 +380,7 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
         sessionTitle: 'Blue locomotive and wooden bridge',
         sourceName: '010815.cha',
         origin: 'archived_research',
+        transcriptId: 'archived-research',
         ages: ['1;08.15'],
         inferredAge: null,
         passageNumber: 1,
@@ -387,6 +396,7 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
         sessionTitle: 'Paper lighthouse and harbor bells',
         sourceName: '020604-local.json',
         origin: 'local_ai_draft',
+        transcriptId: 'v1',
         ages: [],
         inferredAge: '2;06.04',
         passageNumber: 3,
@@ -433,6 +443,8 @@ test('parseConcordanceResponse validates /api/concordance payloads at runtime an
     { ...validPayload, rows: [{ ...validPayload.rows[0], start: -1 }] },
     { ...validPayload, rows: [{ ...validPayload.rows[0], match: '' }] },
     { ...validPayload, rows: [{ ...validPayload.rows[0], ages: '1;08.15' }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: '' }] },
+    { ...validPayload, rows: [{ ...validPayload.rows[0], transcriptId: 123 }] },
   ]) {
     assert.equal(parseConcordanceResponse(malformed), null, `Expected malformed concordance payload to be rejected: ${JSON.stringify(malformed)}`);
   }

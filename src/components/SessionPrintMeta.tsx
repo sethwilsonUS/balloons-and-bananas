@@ -9,6 +9,7 @@ import {
   type CitationSessionInput,
 } from '../lib/citations';
 import { formatPrintSessionHeader, normalizeHttpOrigin } from '../lib/print';
+import { useSessionTranscript } from './SessionTranscriptContext';
 
 function useResolvedClientOrigin(initialOrigin?: string | null): string | null {
   const explicitOrigin = normalizeHttpOrigin(initialOrigin);
@@ -40,10 +41,14 @@ export function SessionPrintHeader({
   slug: string;
   initialOrigin?: string | null;
 }) {
+  const txCtx = useSessionTranscript();
   const resolvedOrigin = useResolvedClientOrigin(initialOrigin);
+  const transcriptId = txCtx && txCtx.session.transcripts.length > 1
+    ? txCtx.activeTranscript.id
+    : null;
   const canonicalUrl = useMemo(
-    () => formatCanonicalCitationUrl(slug, null, resolvedOrigin),
-    [slug, resolvedOrigin],
+    () => formatCanonicalCitationUrl(slug, null, resolvedOrigin, transcriptId),
+    [slug, resolvedOrigin, transcriptId],
   );
 
   return (
@@ -69,6 +74,21 @@ export function SessionPrintCitation({
   initialOrigin?: string | null;
   initialAccessDate: string;
 }) {
+  const txCtx = useSessionTranscript();
+  const effectiveSession = useMemo<CitationSessionInput>(() => {
+    if (!txCtx) return session;
+    return {
+      slug: txCtx.session.slug,
+      ages: txCtx.session.ages,
+      inferredAge: txCtx.session.inferredAge,
+      dates: txCtx.session.dates,
+      origin: txCtx.activeTranscript.transcriptOrigin,
+      transcriptId: txCtx.activeTranscript.id,
+      generation: txCtx.activeTranscript.generation,
+      role: txCtx.activeTranscript.role,
+    };
+  }, [session, txCtx]);
+
   const resolvedOrigin = useResolvedClientOrigin(initialOrigin);
   const explicitAccessDate = initialAccessDate.trim();
   const [clientAccessDate, setClientAccessDate] = useState<string | null>(null);
@@ -85,11 +105,11 @@ export function SessionPrintCitation({
   const resolvedAccessDate = clientAccessDate ?? explicitAccessDate;
 
   const citations = useMemo(
-    () => buildSessionCitations(session, {
+    () => buildSessionCitations(effectiveSession, {
       origin: resolvedOrigin,
       accessDate: resolvedAccessDate,
     }),
-    [session, resolvedOrigin, resolvedAccessDate],
+    [effectiveSession, resolvedOrigin, resolvedAccessDate],
   );
 
   return (

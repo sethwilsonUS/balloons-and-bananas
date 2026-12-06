@@ -125,10 +125,11 @@ test('view=concordance renders a semantic age-ordered table with exact columns, 
   const parsedUrl = new URL(rawHref!, 'http://localhost');
   expect(parsedUrl.pathname).toBe('/sessions/020604-local');
   expect(parsedUrl.hash).toBe('#p3');
+  expect(parsedUrl.searchParams.get('transcript')).toBe('v1');
   expect(parsedUrl.searchParams.get('from')).toBe('/search?q=locomotive&view=concordance');
 
   await row3Link.click();
-  await expect(page).toHaveURL(/\/sessions\/020604-local\?from=%2Fsearch%3Fq%3Dlocomotive%26view%3Dconcordance#p3$/);
+  await expect(page).toHaveURL(/\/sessions\/020604-local\?transcript=v1&from=%2Fsearch%3Fq%3Dlocomotive%26view%3Dconcordance#p3$/);
   await expect(page.locator('#p3')).toHaveClass(/\bis-linked\b/);
   const backToResults = page.locator('nav[aria-label="In this session"]').getByRole('link', { name: 'Back to results' });
   await expect(backToResults).toHaveAttribute('href', '/search?q=locomotive&view=concordance');

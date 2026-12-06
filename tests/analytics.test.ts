@@ -78,6 +78,76 @@ test('event allowlist rejects arbitrary text in known fields and oversized/nonfi
     { name: 'recording_open', properties: { recordingId: RECORDING, action: 'passage', origin: 'archived_research', view: 'concordance', passage: 3 } },
   );
   assert.equal(sanitizeArchiveEvent('view_changed', { view: 'kwic-private' }), null);
+
+  // Transcript switching records machine IDs only, never transcript names or arbitrary strings.
+  assert.deepEqual(
+    sanitizeArchiveEvent('transcript_switch', {
+      recordingId: RECORDING,
+      transcriptId: 'v2-primary',
+      origin: 'local_ai_draft',
+      role: 'primary',
+      generation: 'v2',
+      fromTranscriptId: 'v1',
+      transcriptName: 'private-transcript-title',
+    }),
+    {
+      name: 'transcript_switch',
+      properties: {
+        recordingId: RECORDING,
+        transcriptId: 'v2-primary',
+        origin: 'local_ai_draft',
+        role: 'primary',
+        generation: 'v2',
+        fromTranscriptId: 'v1',
+      },
+    },
+  );
+  for (const badId of ['private-words', 'v1/../../etc', 'Local AI draft', 'v2-private']) {
+    assert.equal(
+      sanitizeArchiveEvent('transcript_switch', {
+        recordingId: RECORDING,
+        transcriptId: badId,
+        origin: 'local_ai_draft',
+        role: 'primary',
+        generation: 'v2',
+        fromTranscriptId: 'v1',
+      }),
+      null,
+    );
+    assert.equal(
+      sanitizeArchiveEvent('transcript_switch', {
+        recordingId: RECORDING,
+        transcriptId: 'v2-primary',
+        origin: 'local_ai_draft',
+        role: 'primary',
+        generation: 'v2',
+        fromTranscriptId: badId,
+      }),
+      null,
+    );
+  }
+  assert.equal(
+    sanitizeArchiveEvent('transcript_switch', {
+      recordingId: RECORDING,
+      transcriptId: 'v2-primary',
+      origin: 'local_ai_draft',
+      role: 'invalid-role',
+      generation: 'v2',
+      fromTranscriptId: 'v1',
+    }),
+    null,
+  );
+  assert.equal(
+    sanitizeArchiveEvent('transcript_switch', {
+      recordingId: RECORDING,
+      transcriptId: 'v2-primary',
+      origin: 'local_ai_draft',
+      role: 'primary',
+      generation: 'private-gen',
+      fromTranscriptId: 'v1',
+    }),
+    null,
+  );
 });
 
 test('Pro events fit two properties and Plus expands to eight without changing counts', () => {

@@ -3,14 +3,22 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Share2, X } from 'lucide-react';
 import { trackArchiveEvent } from '../lib/analytics';
+import { formatCanonicalCitationUrl } from '../lib/citations';
 
 /**
  * Page-level Share action for `/sessions/[id]`. Copies the canonical session
- * URL (`/sessions/<slug>`, without transient query params or obsolete hashes),
- * announces the result via a polite live region, and degrades to a manual copy
- * field when the Clipboard API is unavailable or denied.
+ * URL (`/sessions/<slug>`, or `/sessions/<slug>?transcript=<id>` when a
+ * multi-transcript session is displaying a specific transcript), announces the
+ * result via a polite live region, and degrades to a manual copy field when
+ * the Clipboard API is unavailable or denied.
  */
-export default function SessionShareButton({ slug }: { slug: string }) {
+export default function SessionShareButton({
+  slug,
+  transcriptId = null,
+}: {
+  slug: string;
+  transcriptId?: string | null;
+}) {
   const inputId = useId();
   const [state, setState] = useState<'idle' | 'busy' | 'copied'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
@@ -35,7 +43,7 @@ export default function SessionShareButton({ slug }: { slug: string }) {
     };
   }, []);
 
-  // Reset per-session share state when navigating between sessions.
+  // Reset per-session or per-transcript share state when navigating or switching transcripts.
   useEffect(() => {
     requestIdRef.current += 1;
     if (resetTimerRef.current) {
@@ -45,7 +53,7 @@ export default function SessionShareButton({ slug }: { slug: string }) {
     setState('idle');
     setStatusMessage('');
     setManualCopy(null);
-  }, [slug]);
+  }, [slug, transcriptId]);
 
   useEffect(() => {
     if (manualCopy?.focusOnOpen) {
@@ -69,7 +77,7 @@ export default function SessionShareButton({ slug }: { slug: string }) {
 
     let url: string;
     try {
-      url = new URL(`/sessions/${encodeURIComponent(slugSnapshot)}`, window.location.origin).toString();
+      url = formatCanonicalCitationUrl(slugSnapshot, null, window.location.origin, transcriptId);
     } catch {
       if (!mountedRef.current || requestIdRef.current !== requestId) return;
       setState('idle');

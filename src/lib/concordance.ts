@@ -479,6 +479,7 @@ export function makeConcordance(data: ArchiveData) {
         sessionTitle: session.title,
         sourceName: session.sourceName,
         origin: session.origin,
+        transcriptId: session.defaultTranscriptId,
         ages: [...session.ages],
         inferredAge: session.inferredAge,
         passageNumber,

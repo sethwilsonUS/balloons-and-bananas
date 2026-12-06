@@ -76,7 +76,7 @@ export default async function AboutPage() {
                 : ''}
               , <strong>{plural(stats.moments, 'curated guide moment', 'curated guide moments')}</strong>, and{' '}
               <strong>{plural(stats.documents, 'research and context document', 'research and context documents')}</strong>.
-              Each <strong>session</strong> bundles one transcript source with its AI-written guide and associated recordings; uniqueness as distinct real-world recording events is not independently verified.
+              Each <strong>session</strong> bundles one or more transcripts of a set of associated recordings with its AI-written guide; uniqueness as distinct real-world recording events is not independently verified.
             </p>
             <p>
               Every session, excerpt, and search hit visibly names its <strong>transcript origin</strong> so you can tell immediately where the speech text came from:

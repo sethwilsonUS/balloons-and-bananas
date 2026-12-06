@@ -10,6 +10,7 @@ import {
   CORPUS_DOI_URL,
   CORPUS_TALKBANK_PAGE_URL,
   formatLocalCalendarDateIso,
+  formatTranscriptCitationLabel,
   type CitationSessionInput,
 } from '../lib/citations';
 import { CitationPanel } from './CiteControl';
@@ -24,6 +25,9 @@ export const DEFAULT_HOW_TO_CITE_EXAMPLE: CitationSessionInput = {
   inferredAge: null,
   dates: [],
   origin: 'archived_research',
+  transcriptId: 'archived-research',
+  generation: null,
+  role: 'source',
 };
 
 export const DEFAULT_HOW_TO_CITE_PASSAGE = 42;
@@ -80,9 +84,14 @@ export default function HowToCiteSection({
     [exampleSession, examplePassageNumber, resolvedOrigin, resolvedAccessDate],
   );
 
+  const transcriptLabel = formatTranscriptCitationLabel(
+    exampleSession.origin,
+    exampleSession.generation,
+    exampleSession.role,
+  );
   const subjectPhrase = examplePassageNumber
-    ? `example session ${exampleSession.slug}, passage ${examplePassageNumber}`
-    : `example session ${exampleSession.slug}`;
+    ? `example session ${exampleSession.slug}, ${transcriptLabel}, passage ${examplePassageNumber}`
+    : `example session ${exampleSession.slug}, ${transcriptLabel}`;
 
   return (
     <section id="how-to-cite" className="how-to-cite-section" aria-labelledby="how-to-cite-heading">
@@ -147,9 +156,24 @@ export default function HowToCiteSection({
       <SubHeading>Provenance and age rules in citations</SubHeading>
       <ul className="how-to-cite-rules">
         <li>
+          <strong>Session, transcript, passage N:</strong> Because a session can hold several
+          transcripts with different passage numbering, every citation and new passage link names
+          the transcript and uses the transcript-qualified URL shape{' '}
+          <code>/sessions/&lt;slug&gt;?transcript=&lt;transcript-id&gt;</code> (or{' '}
+          <code>/sessions/&lt;slug&gt;?transcript=&lt;transcript-id&gt;#p&lt;N&gt;</code> for a
+          numbered passage).
+        </li>
+        <li>
+          <strong>Pinned older links:</strong> Existing unqualified passage links (
+          <code>/sessions/&lt;slug&gt;#p&lt;N&gt;</code>), timestamp links (
+          <code>/sessions/&lt;slug&gt;#t=…</code>), and legacy query links (
+          <code>/?entry=…&amp;passage=…</code>) always resolve against the session’s{' '}
+          <em>original transcript</em>, even when a newer default transcript is added.
+        </li>
+        <li>
           <strong>Transcript origin:</strong> Every citation states whether the text comes from an{' '}
           <em>archived research transcript</em>, a <em>TalkBank AI draft</em>, or a{' '}
-          <em>local AI draft</em>.
+          <em>local AI draft</em>, along with its generation and role when applicable.
         </li>
         <li>
           <strong>Unreviewed machine drafts:</strong> Citations for TalkBank AI drafts and local AI

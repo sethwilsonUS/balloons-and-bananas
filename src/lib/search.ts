@@ -212,7 +212,15 @@ export function makeSearch(data: ArchiveData) {
     return { total: sessions.length, page, pages, pageSize, results: sessions.slice((page - 1) * pageSize, page * pageSize).map(session => {
       const evidence = linguisticMatches?.get(session.id);
       const linguistic = evidence ? { linguisticEvidence: evidence } : {};
-      if (!query) return { session: sessionCard(session), excerpt: '', matchedIn: 'browse', ...linguistic };
+      if (!query) {
+        return {
+          session: sessionCard(session),
+          excerpt: '',
+          matchedIn: 'browse',
+          ...(evidence ? { matchedTranscriptId: session.defaultTranscriptId } : {}),
+          ...linguistic,
+        };
+      }
       const hit = hitById.get(session.id);
       const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
       const guideText = [
@@ -230,6 +238,7 @@ export function makeSearch(data: ArchiveData) {
           session: sessionCard(session),
           excerpt: pickGuideExcerpt(session, terms, hit),
           matchedIn: 'guide',
+          ...(evidence ? { matchedTranscriptId: session.defaultTranscriptId } : {}),
           ...linguistic,
         };
       }
@@ -239,6 +248,7 @@ export function makeSearch(data: ArchiveData) {
         excerpt: transcriptMatch.excerpt,
         matchedIn: 'transcript',
         ...(transcriptMatch.matchedPassage !== undefined ? { matchedPassage: transcriptMatch.matchedPassage } : {}),
+        ...(transcriptMatch.matchedPassage !== undefined || evidence ? { matchedTranscriptId: session.defaultTranscriptId } : {}),
         ...linguistic,
       };
     }) };

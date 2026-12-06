@@ -13,6 +13,9 @@ const boolean: Validator = value => typeof value === 'boolean';
 const recordingId: Validator = value => typeof value === 'string' && /^(archive-[0-9]{6}[a-z]?|local-(?:0extra-[0-9]{2}-(?:supp-)?[0-9]{6}[a-f]?|0wav-[0-9]{6}[a-f]?))$/.test(value);
 const assetId: Validator = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
 const origin = oneOf('archived_research', 'talkbank_ai_draft', 'local_ai_draft');
+const transcriptRole = oneOf('source', 'primary', 'comparison', 'evaluation');
+const transcriptId: Validator = value => typeof value === 'string' && /^(?:archived-research|talkbank-ai|v[1-9]\d{0,2}(?:-(?:primary|comparison|evaluation|eval|base|finetuned))?)$/.test(value);
+const generation: Validator = value => typeof value === 'string' && /^v[1-9]\d{0,2}$/.test(value);
 const view = oneOf('details', 'list', 'concordance');
 const themes = oneOf('Learning and questions', 'Humor and sound play', 'Play and imagination', 'Affection and comfort', 'Help and independence', 'Music and stories', 'Outings and nature', 'Vision and access');
 const documentId = oneOf('research', 'methods-and-audit', 'transcript-coverage-explanation', 'research-sources', 'research-source-quality', 'annotation-provenance', 'transcript-associations');
@@ -46,6 +49,7 @@ const schemas = {
   notation_explore: { recordingId, marker: isLinguisticMarkerId, origin },
   transcript_find: { recordingId, results: integer(1_000_000), origin, queryLength: integer(300), notation: boolean },
   transcript_follow: { recordingId, enabled: boolean, origin },
+  transcript_switch: { recordingId, transcriptId, origin, role: transcriptRole, generation: optional(generation), fromTranscriptId: transcriptId },
   transcript_jump: { recordingId, action: oneOf('read', 'listen'), origin, source: oneOf('moment', 'current', 'cue') },
   transcript_more: recording,
   source_download: { recordingId, format: oneOf('cha', 'txt', 'json', 'vtt', 'md', 'html', 'other'), origin, category: oneOf('chat', 'transcript', 'guide', 'other') },

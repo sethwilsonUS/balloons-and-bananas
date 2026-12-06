@@ -21,11 +21,13 @@ import {
   CORPUS_DOI_ID,
   CORPUS_TALKBANK_PAGE_URL,
   formatLocalCalendarDateIso,
+  formatTranscriptCitationLabel,
   type CitationFormat,
   type CitationSessionInput,
   type SessionCitations,
 } from '../lib/citations';
 import { transcriptOriginLabels } from './api';
+import { useSessionTranscript } from './SessionTranscriptContext';
 
 type CiteTarget =
   | { kind: 'session' }
@@ -350,12 +352,13 @@ function CiteDialog({
     [session, passageNumber, origin, accessDate],
   );
 
+  const transcriptLabel = formatTranscriptCitationLabel(session.origin, session.generation, session.role);
   const targetKey = passageNumber === null
-    ? `${session.slug}::session`
-    : `${session.slug}::p${passageNumber}`;
+    ? `${session.slug}::${session.transcriptId}::session`
+    : `${session.slug}::${session.transcriptId}::p${passageNumber}`;
   const subjectPhrase = passageNumber === null
-    ? `session ${session.slug}`
-    : `session ${session.slug}, passage ${passageNumber}`;
+    ? `session ${session.slug}, ${transcriptLabel}`
+    : `session ${session.slug}, ${transcriptLabel}, passage ${passageNumber}`;
 
   const closeDialog = useCallback(() => {
     if (closingRef.current) return;
@@ -413,8 +416,8 @@ function CiteDialog({
         <div className="cite-dialog-header">
           <h2 id={headingId} ref={headingRef} tabIndex={-1}>
             {passageNumber === null
-              ? `Cite session ${session.slug}`
-              : `Cite session ${session.slug}, passage ${passageNumber}`}
+              ? `Cite session ${session.slug}, ${transcriptLabel}`
+              : `Cite session ${session.slug}, ${transcriptLabel}, passage ${passageNumber}`}
           </h2>
           <button
             type="button"
@@ -441,6 +444,19 @@ function CiteDialog({
               <>
                 <span className="sr-only">. </span>
                 <span className="small muted">Age inferred from filename</span>
+              </>
+            )}
+            {(session.generation || (session.role && session.role !== 'source')) && (
+              <>
+                <span className="sr-only">. </span>
+                <span className="small muted">
+                  {[
+                    session.generation ? `Generation ${session.generation}` : null,
+                    session.role && session.role !== 'source' ? `${session.role} transcript` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
               </>
             )}
             <span className="sr-only">. </span>
@@ -492,6 +508,21 @@ export function SessionCiteProvider({
   pinnedAccessDate?: string;
   children: ReactNode;
 }) {
+  const txCtx = useSessionTranscript();
+  const effectiveSession = useMemo<CitationSessionInput>(() => {
+    if (!txCtx) return session;
+    return {
+      slug: txCtx.session.slug,
+      ages: txCtx.session.ages,
+      inferredAge: txCtx.session.inferredAge,
+      dates: txCtx.session.dates,
+      origin: txCtx.activeTranscript.transcriptOrigin,
+      transcriptId: txCtx.activeTranscript.id,
+      generation: txCtx.activeTranscript.generation,
+      role: txCtx.activeTranscript.role,
+    };
+  }, [session, txCtx]);
+
   const [openState, setOpenState] = useState<{
     target: CiteTarget;
     origin: string | null;
@@ -499,11 +530,11 @@ export function SessionCiteProvider({
   } | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
-  // Close and clear trigger if the provider switches to a different session.
+  // Close and clear trigger if the provider switches to a different session or transcript.
   useEffect(() => {
     setOpenState(null);
     triggerRef.current = null;
-  }, [session.slug]);
+  }, [effectiveSession.slug, effectiveSession.transcriptId]);
 
   const openForTarget = useCallback((target: CiteTarget, trigger: HTMLElement | null) => {
     triggerRef.current = trigger;
@@ -532,8 +563,8 @@ export function SessionCiteProvider({
   }, []);
 
   const contextValue = useMemo<SessionCiteContextValue>(
-    () => ({ session, openSessionCite, openPassageCite }),
-    [session, openSessionCite, openPassageCite],
+    () => ({ session: effectiveSession, openSessionCite, openPassageCite }),
+    [effectiveSession, openSessionCite, openPassageCite],
   );
 
   return (
@@ -541,7 +572,7 @@ export function SessionCiteProvider({
       {children}
       {openState && (
         <CiteDialog
-          session={session}
+          session={effectiveSession}
           target={openState.target}
           origin={openState.origin}
           accessDate={openState.accessDate}
@@ -574,7 +605,7 @@ export function CiteSessionButton({
   useEffect(() => {
     setStandaloneState(null);
     triggerRef.current = null;
-  }, [session?.slug]);
+  }, [session?.slug, session?.transcriptId]);
 
   if (!ctx && !session) return null;
 

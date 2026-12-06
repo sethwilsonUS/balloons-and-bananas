@@ -56,12 +56,16 @@ const ACCESS_DATE = '2026-12-05';
 const ORIGIN = 'https://thesethtapes.example';
 
 function renderSessionViews(session: Session): string {
+  const defaultTranscript = getDefaultTranscript(session);
   const citationSession = {
     slug: session.slug,
     ages: session.ages,
     inferredAge: session.inferredAge,
     dates: session.dates,
-    origin: session.origin,
+    origin: defaultTranscript.transcriptOrigin,
+    transcriptId: defaultTranscript.id,
+    generation: defaultTranscript.generation,
+    role: defaultTranscript.role,
   };
   const children = [
     React.createElement(SessionPrintHeader, { key: 'header', slug: session.slug, initialOrigin: ORIGIN }),
@@ -150,13 +154,18 @@ test('single-transcript sessions produce identical rendered pages, search result
     );
 
     // 2. Session-level and passage-level citations (Chicago, APA, BibTeX) are identical.
+    const beforeDefault = getDefaultTranscript(beforeSession);
+    const afterDefault = getDefaultTranscript(afterSession);
     const beforeWholeCitation = buildSessionCitations(
       {
         slug: beforeSession.slug,
         ages: beforeSession.ages,
         inferredAge: beforeSession.inferredAge,
         dates: beforeSession.dates,
-        origin: beforeSession.origin,
+        origin: beforeDefault.transcriptOrigin,
+        transcriptId: beforeDefault.id,
+        generation: beforeDefault.generation,
+        role: beforeDefault.role,
       },
       { origin: ORIGIN, accessDate: ACCESS_DATE },
     );
@@ -166,7 +175,10 @@ test('single-transcript sessions produce identical rendered pages, search result
         ages: afterSession.ages,
         inferredAge: afterSession.inferredAge,
         dates: afterSession.dates,
-        origin: afterSession.origin,
+        origin: afterDefault.transcriptOrigin,
+        transcriptId: afterDefault.id,
+        generation: afterDefault.generation,
+        role: afterDefault.role,
       },
       { origin: ORIGIN, accessDate: ACCESS_DATE },
     );
@@ -178,7 +190,10 @@ test('single-transcript sessions produce identical rendered pages, search result
         ages: beforeSession.ages,
         inferredAge: beforeSession.inferredAge,
         dates: beforeSession.dates,
-        origin: beforeSession.origin,
+        origin: beforeDefault.transcriptOrigin,
+        transcriptId: beforeDefault.id,
+        generation: beforeDefault.generation,
+        role: beforeDefault.role,
       },
       { passageNumber: 2, origin: ORIGIN, accessDate: ACCESS_DATE },
     );
@@ -188,7 +203,10 @@ test('single-transcript sessions produce identical rendered pages, search result
         ages: afterSession.ages,
         inferredAge: afterSession.inferredAge,
         dates: afterSession.dates,
-        origin: afterSession.origin,
+        origin: afterDefault.transcriptOrigin,
+        transcriptId: afterDefault.id,
+        generation: afterDefault.generation,
+        role: afterDefault.role,
       },
       { passageNumber: 2, origin: ORIGIN, accessDate: ACCESS_DATE },
     );
@@ -257,6 +275,9 @@ test('two-transcript fixture session renders and searches cleanly on its default
   assert.match(html, /Pinwheel catches the breeze/);
   assert.match(html, /silver ribbon flutter beside the pinwheel/);
   assert.match(html, /020912-v2\.txt/);
+  assert.match(html, /id="transcript-switcher"/);
+  assert.match(html, /generation v2/);
+  assert.match(html, /generation v1/);
 
   const search = makeSearch(data);
   const response = search({ query: 'silver ribbon' });
@@ -264,10 +285,11 @@ test('two-transcript fixture session renders and searches cleanly on its default
   assert.equal(response.results[0].session.id, 'fixture-020912-pinwheel');
   assert.equal(response.results[0].matchedIn, 'transcript');
   assert.equal(response.results[0].matchedPassage, 3);
+  assert.equal(response.results[0].matchedTranscriptId, 'v2-primary');
   assert.equal('transcripts' in response.results[0].session, false);
 
   const concordance = makeConcordance(data);
   const rows = concordance({ query: 'pinwheel' });
   assert.equal(rows.total, 3);
-  assert.ok(rows.rows.every(row => row.sessionSlug === '020912-pinwheel'));
+  assert.ok(rows.rows.every(row => row.sessionSlug === '020912-pinwheel' && row.transcriptId === 'v2-primary'));
 });

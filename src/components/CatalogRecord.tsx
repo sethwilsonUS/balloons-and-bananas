@@ -17,6 +17,8 @@ export interface CatalogRecordProps {
   inferredAge: string | null;
   dates: string[];
   origin: TranscriptOrigin;
+  transcriptDetails?: string | null;
+  showTranscriptSwitchLink?: boolean;
   recordings?: Recording[];
   audioStatus?: SessionAudioStatus;
   momentsCount?: number;
@@ -59,6 +61,8 @@ export default function CatalogRecord({
   inferredAge,
   dates,
   origin,
+  transcriptDetails = null,
+  showTranscriptSwitchLink = false,
   recordings,
   audioStatus,
   momentsCount,
@@ -130,6 +134,20 @@ export default function CatalogRecord({
                 <span className="catalog-meta-note">Unreviewed machine draft</span>
               )}
             </>
+          )}
+          {isFull && transcriptDetails && (
+            <span className="catalog-meta-note catalog-transcript-details">
+              {' '}
+              {transcriptDetails}
+              {showTranscriptSwitchLink && (
+                <>
+                  {' · '}
+                  <a className="provenance-link" href="#transcript-switcher">
+                    Switch transcript
+                  </a>
+                </>
+              )}
+            </span>
           )}
         </dd>
       </div>

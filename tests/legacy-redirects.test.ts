@@ -81,6 +81,21 @@ test('table-driven legacy root query classification and resolution across every 
       expected: { kind: 'redirect', destination: '/sessions/020604-local#p1' },
     },
     {
+      name: 'multi-transcript ?entry= without passage lands on default session route',
+      query: 'entry=fixture-020912-pinwheel',
+      expected: { kind: 'redirect', destination: '/sessions/020912-pinwheel' },
+    },
+    {
+      name: 'multi-transcript ?entry=&passage= pins originalTranscript when default !== original',
+      query: 'entry=fixture-020912-pinwheel&passage=2',
+      expected: { kind: 'redirect', destination: '/sessions/020912-pinwheel?transcript=v1#p2' },
+    },
+    {
+      name: 'multi-transcript ?entry=&passage=&from= preserves validated from and pins originalTranscript',
+      query: 'entry=fixture-020912-pinwheel&passage=2&from=%2Fsearch%3Fq%3Dpinwheel',
+      expected: { kind: 'redirect', destination: '/sessions/020912-pinwheel?transcript=v1&from=%2Fsearch%3Fq%3Dpinwheel#p2' },
+    },
+    {
       name: 'non-positive passage=0 ignored',
       query: 'entry=fixture-010815-locomotive&passage=0',
       expected: { kind: 'redirect', destination: '/sessions/010815' },

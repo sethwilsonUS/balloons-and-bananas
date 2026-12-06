@@ -523,6 +523,17 @@ a.ai-badge:hover { color: var(--rust); }
 .audio-empty-note { margin: 0; }
 .audio-unavailable-block { display: flex; flex-direction: column; gap: var(--space-3); }
 .transcript-provenance-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.transcript-active-meta { font-weight: 500; }
+.catalog-transcript-details { display: block; margin-top: var(--space-1); }
+.transcript-switcher { margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--subtle-bg); }
+.transcript-switcher-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-2); }
+.transcript-switcher-label { font-family: var(--sans); font-size: var(--text-xs); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); margin: 0; }
+.transcript-switcher-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.transcript-switcher-button { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; text-align: left; gap: 2px var(--space-2); max-width: 100%; }
+.transcript-switcher-meta { font-size: var(--text-xs); font-weight: 500; color: var(--muted); }
+.transcript-switcher-button[aria-pressed='true'] .transcript-switcher-meta { color: var(--forest); }
+.transcript-switcher-help { margin: var(--space-2) 0 0; max-width: var(--measure-reading); }
+.transcript-switch-status { margin: var(--space-2) 0 0; }
 .moments-section { margin: 0 0 var(--space-7); }
 .moment-list { padding: 0; margin: 0; list-style: none; }
 .moment-list > li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-5); border-top: 1px solid var(--line); padding: var(--space-5) 0 var(--space-5); }
@@ -963,6 +974,8 @@ input[type='range'].audio-range:hover:not(:disabled)::-moz-range-thumb { backgro
   .cite-preview-text,
   .cite-preview-code { padding: var(--space-3) var(--space-3); }
   .cite-panel-actions .button { width: 100%; }
+  .transcript-switcher { padding: var(--space-3); }
+  .transcript-switcher-button { width: 100%; }
   .how-to-cite-credit { padding: var(--space-3) var(--space-4); }
 }
 
@@ -1052,6 +1065,8 @@ input[type='range'].audio-range:hover:not(:disabled)::-moz-range-thumb { backgro
   .session-share-status,
   .session-share-manual,
   .moment-actions,
+  .transcript-switcher,
+  .transcript-switch-status,
   .transcript-view-controls,
   .transcript-search,
   .transcript-live-status,

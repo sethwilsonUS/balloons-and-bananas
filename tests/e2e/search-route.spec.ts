@@ -344,6 +344,7 @@ test('results link to /sessions/<slug> with #p<N> on transcript and linguistic p
   const parsedTranscriptUrl = new URL(rawHref!, 'http://localhost');
   expect(parsedTranscriptUrl.pathname).toBe('/sessions/020604-local');
   expect(parsedTranscriptUrl.hash).toBe('#p3');
+  expect(parsedTranscriptUrl.searchParams.get('transcript')).toBe('v1');
   expect(parsedTranscriptUrl.searchParams.get('from')).toBe('/search?q=pier');
 
   const excerpt = page.locator('.search-excerpt').first();
@@ -351,10 +352,10 @@ test('results link to /sessions/<slug> with #p<N> on transcript and linguistic p
   await expect(excerpt.locator('.excerpt-passage-tag')).toContainText('Passage 3');
   await expect(excerpt.locator('p')).toContainText('meet the ferry at the pier');
 
-  // Following the link opens /sessions/020604-local#p3, highlights passage 3,
+  // Following the link opens /sessions/020604-local?transcript=v1&from=...#p3, highlights passage 3,
   // wires Ticket 10's sticky Back-to-results link back to /search?q=pier, and browser Back returns cleanly
   await transcriptLink.click();
-  await expect(page).toHaveURL(/\/sessions\/020604-local\?from=%2Fsearch%3Fq%3Dpier#p3$/);
+  await expect(page).toHaveURL(/\/sessions\/020604-local\?transcript=v1&from=%2Fsearch%3Fq%3Dpier#p3$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Paper lighthouse and harbor bells' })).toBeVisible();
   const passage3 = page.locator('#p3');
   await expect(passage3).toHaveClass(/\bis-linked\b/);
@@ -368,7 +369,7 @@ test('results link to /sessions/<slug> with #p<N> on transcript and linguistic p
 
   // Clicking sticky Back to results from the session page also returns straight to /search?q=pier
   await page.getByRole('link', { name: /Paper lighthouse and harbor bells/i }).click();
-  await expect(page).toHaveURL(/\/sessions\/020604-local\?from=%2Fsearch%3Fq%3Dpier#p3$/);
+  await expect(page).toHaveURL(/\/sessions\/020604-local\?transcript=v1&from=%2Fsearch%3Fq%3Dpier#p3$/);
   await page.locator('nav[aria-label="In this session"]').getByRole('link', { name: 'Back to results' }).click();
   await expect(page).toHaveURL(/\/search\?q=pier$/);
   await expect(page.getByLabel('Search sessions and transcripts')).toHaveValue('pier');
@@ -393,6 +394,7 @@ test('results link to /sessions/<slug> with #p<N> on transcript and linguistic p
   const parsedPassageUrl = new URL(passageHref!, 'http://localhost');
   expect(parsedPassageUrl.pathname).toBe('/sessions/010815');
   expect(parsedPassageUrl.hash).toBe('#p1');
+  expect(parsedPassageUrl.searchParams.get('transcript')).toBe('archived-research');
   expect(parsedPassageUrl.searchParams.get('from')).toBe('/search?marker=repetition');
 
   // Switching speaker scope updates URL and expands matches to TalkBank AI draft
@@ -402,6 +404,7 @@ test('results link to /sessions/<slug> with #p<N> on transcript and linguistic p
   const submarinePassageHref = await page.getByRole('link', { name: /Read in the transcript: passage 1, Yellow submarine/i }).getAttribute('href');
   const parsedSubmarineUrl = new URL(submarinePassageHref!, 'http://localhost');
   expect(parsedSubmarineUrl.pathname).toBe('/sessions/020110-tb');
+  expect(parsedSubmarineUrl.searchParams.get('transcript')).toBe('talkbank-ai');
   expect(parsedSubmarineUrl.hash).toBe('#p1');
 
   await auditAllThemes(page, '/search?marker=repetition&speaker=any');

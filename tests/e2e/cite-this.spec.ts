@@ -72,11 +72,11 @@ test('session Cite controls in catalog record and sticky nav open lazily, copy C
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  const dialogHeading = dialog.getByRole('heading', { level: 2, name: 'Cite session 010815' });
+  const dialogHeading = dialog.getByRole('heading', { level: 2, name: 'Cite session 010815, archived research transcript' });
   await expect(dialogHeading).toBeVisible();
   await expect(dialogHeading).toBeFocused();
 
-  // Chicago tab is active by default and includes approved corpus credit, session ID, source age, date, origin, URL, and access date
+  // Chicago tab is active by default and includes approved corpus credit, session ID, transcript, source age, date, origin, URL, and access date
   const chicagoTab = dialog.getByRole('tab', { name: 'Chicago' });
   const apaTab = dialog.getByRole('tab', { name: 'APA' });
   const bibtexTab = dialog.getByRole('tab', { name: 'BibTeX' });
@@ -85,10 +85,10 @@ test('session Cite controls in catalog record and sticky nav open lazily, copy C
   const chicagoPanel = dialog.getByRole('tabpanel', { name: 'Chicago' });
   const chicagoPreview = await chicagoPanel.locator('.cite-preview-text').innerText();
   expect(chicagoPreview).toContain('Peters, Ann, and Bob Wilson.');
-  expect(chicagoPreview).toContain('"Session 010815" (age 1;08.15; recorded January 15, 1983).');
+  expect(chicagoPreview).toContain('"Session 010815, archived research transcript" (age 1;08.15; recorded January 15, 1983).');
   expect(chicagoPreview).toContain('Archived research transcript.');
   expect(chicagoPreview).toContain('CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes');
-  expect(chicagoPreview).toContain(`${baseURL}/sessions/010815`);
+  expect(chicagoPreview).toContain(`${baseURL}/sessions/010815?transcript=archived-research`);
   expect(chicagoPreview).toMatch(/Accessed [A-Z][a-z]+ \d{1,2}, \d{4}\./);
   // Archived research has no AI-draft qualifier, no inferred-age label, and never cites AI-written guide title
   expect(chicagoPreview).not.toContain('(machine transcription, unreviewed)');
@@ -108,8 +108,8 @@ test('session Cite controls in catalog record and sticky nav open lazily, copy C
   const copyChicago = chicagoPanel.getByRole('button', { name: 'Copy Chicago citation' });
   await expect(copyChicago).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(liveStatus).toHaveText('Copied Chicago citation for session 010815.');
-  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied Chicago citation for session 010815.');
+  await expect(liveStatus).toHaveText('Copied Chicago citation for session 010815, archived research transcript.');
+  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied Chicago citation for session 010815, archived research transcript.');
   await expect(chicagoPanel.getByRole('button', { name: 'Copied Chicago citation' })).toBeVisible();
 
   // Switch to APA via ArrowRight keyboard navigation on the tablist
@@ -121,15 +121,15 @@ test('session Cite controls in catalog record and sticky nav open lazily, copy C
   const apaPanel = dialog.getByRole('tabpanel', { name: 'APA' });
   const apaPreview = await apaPanel.locator('.cite-preview-text').innerText();
   expect(apaPreview).toContain('Peters, A., & Wilson, B. (1983, January 15).');
-  expect(apaPreview).toContain('Session 010815 (age 1;08.15) [Archived research transcript].');
+  expect(apaPreview).toContain('Session 010815, archived research transcript (age 1;08.15) [Archived research transcript].');
   expect(apaPreview).toContain('CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes.');
-  expect(apaPreview).toContain(`${baseURL}/sessions/010815`);
+  expect(apaPreview).toContain(`${baseURL}/sessions/010815?transcript=archived-research`);
   expect(apaPreview).not.toContain('Blue locomotive and wooden bridge');
 
   const copyApa = apaPanel.getByRole('button', { name: 'Copy APA citation' });
   await copyApa.focus();
   await page.keyboard.press('Enter');
-  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied APA citation for session 010815.');
+  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied APA citation for session 010815, archived research transcript.');
 
   // Switch to BibTeX via ArrowRight keyboard navigation on the tablist
   await apaTab.focus();
@@ -139,18 +139,18 @@ test('session Cite controls in catalog record and sticky nav open lazily, copy C
 
   const bibtexPanel = dialog.getByRole('tabpanel', { name: 'BibTeX' });
   const bibtexPreview = await bibtexPanel.locator('.cite-preview-code').innerText();
-  expect(bibtexPreview).toContain('@misc{sethtapes_010815,');
+  expect(bibtexPreview).toContain('@misc{sethtapes_010815_archived-research,');
   expect(bibtexPreview).toContain('author       = {Peters, Ann and Wilson, Bob},');
   expect(bibtexPreview).toContain('year         = {1983},');
   expect(bibtexPreview).toContain('month        = jan,');
   expect(bibtexPreview).toContain('doi          = {10.21415/T5NS4D},');
-  expect(bibtexPreview).toContain(`url          = {${baseURL}/sessions/010815},`);
+  expect(bibtexPreview).toContain(`url          = {${baseURL}/sessions/010815?transcript=archived-research},`);
   expect(bibtexPreview).not.toContain('Blue locomotive and wooden bridge');
 
   const copyBibtex = bibtexPanel.getByRole('button', { name: 'Copy BibTeX citation' });
   await copyBibtex.focus();
   await page.keyboard.press('Enter');
-  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied BibTeX citation for session 010815.');
+  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied BibTeX citation for session 010815, archived research transcript.');
 
   const copied = await getCopiedTexts(page);
   expect(copied).toEqual([chicagoPreview, apaPreview, bibtexPreview]);
@@ -166,7 +166,7 @@ test('session Cite controls in catalog record and sticky nav open lazily, copy C
   await expect(stickyCite).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('heading', { level: 2, name: 'Cite session 010815' })).toBeFocused();
+  await expect(page.getByRole('dialog').getByRole('heading', { level: 2, name: 'Cite session 010815, archived research transcript' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(stickyCite).toBeFocused();
@@ -186,24 +186,24 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   await page.keyboard.press('Enter');
 
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { level: 2, name: 'Cite session 010815, passage 3' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { level: 2, name: 'Cite session 010815, archived research transcript, passage 3' })).toBeVisible();
   const chicagoPanel = dialog.getByRole('tabpanel', { name: 'Chicago' });
   const chicagoText = await chicagoPanel.locator('.cite-preview-text').innerText();
-  expect(chicagoText).toContain('"Session 010815, passage 3"');
-  expect(chicagoText).toContain(`${baseURL}/sessions/010815#p3`);
+  expect(chicagoText).toContain('"Session 010815, archived research transcript, passage 3"');
+  expect(chicagoText).toContain(`${baseURL}/sessions/010815?transcript=archived-research#p3`);
   expect(chicagoText).toContain('Archived research transcript');
   expect(chicagoText).not.toContain('(machine transcription, unreviewed)');
 
   await chicagoPanel.getByRole('button', { name: 'Copy Chicago citation' }).focus();
   await page.keyboard.press('Enter');
-  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied Chicago citation for session 010815, passage 3.');
+  await expect(dialog.locator('.cite-live-status')).toHaveText('Copied Chicago citation for session 010815, archived research transcript, passage 3.');
   expect(await getCopiedTexts(page)).toEqual([chicagoText]);
 
   // Verify BibTeX key for passage #p3
   await dialog.getByRole('tab', { name: 'BibTeX' }).click();
   const bibtexP3 = await dialog.getByRole('tabpanel', { name: 'BibTeX' }).locator('.cite-preview-code').innerText();
-  expect(bibtexP3).toContain('@misc{sethtapes_010815_p3,');
-  expect(bibtexP3).toContain(`url          = {${baseURL}/sessions/010815#p3},`);
+  expect(bibtexP3).toContain('@misc{sethtapes_010815_archived-research_p3,');
+  expect(bibtexP3).toContain(`url          = {${baseURL}/sessions/010815?transcript=archived-research#p3},`);
 
   // Clipboard error fallback renders a focused readonly textarea with exact text, announces error,
   // and returns focus to the Copy button when dismissed
@@ -235,7 +235,7 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   await tbP2Cite.focus();
   await page.keyboard.press('Enter');
   const tbDialog = page.getByRole('dialog');
-  await expect(tbDialog.getByRole('heading', { level: 2, name: 'Cite session 020110-tb, passage 2' })).toBeVisible();
+  await expect(tbDialog.getByRole('heading', { level: 2, name: 'Cite session 020110-tb, TalkBank AI draft, passage 2' })).toBeVisible();
 
   const tbChicago = await tbDialog.getByRole('tabpanel', { name: 'Chicago' }).locator('.cite-preview-text').innerText();
   await tbDialog.getByRole('tab', { name: 'APA' }).click();
@@ -245,12 +245,12 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
 
   for (const text of [tbChicago, tbApa, tbBibtex]) {
     expect(text).toContain('TalkBank AI draft (machine transcription, unreviewed)');
-    expect(text).toContain(`${baseURL}/sessions/020110-tb#p2`);
+    expect(text).toContain(`${baseURL}/sessions/020110-tb?transcript=talkbank-ai#p2`);
     expect(text).toContain('age 2;01.10');
     expect(text.toLowerCase()).not.toContain('inferred');
     expect(text).not.toContain('Yellow submarine in the courtyard');
   }
-  expect(tbBibtex).toContain('@misc{sethtapes_020110-tb_p2,');
+  expect(tbBibtex).toContain('@misc{sethtapes_020110-tb_talkbank-ai_p2,');
   await page.keyboard.press('Escape');
   await expect(tbP2Cite).toBeFocused();
 
@@ -260,14 +260,14 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   await localP2Cite.focus();
   await page.keyboard.press('Enter');
   const localDialog = page.getByRole('dialog');
-  await expect(localDialog.getByRole('heading', { level: 2, name: 'Cite session 020604-local, passage 2' })).toBeVisible();
+  await expect(localDialog.getByRole('heading', { level: 2, name: 'Cite session 020604-local, local AI draft (generation v1, primary), passage 2' })).toBeVisible();
 
   // Accessible dialog description has clean punctuation/spacing between badges (no VoiceOver word concatenation)
   const describedByText = await localDialog.evaluate(el => {
     const descId = el.getAttribute('aria-describedby');
     return descId ? (document.getElementById(descId)?.textContent?.replace(/\s+/g, ' ').trim() ?? '') : '';
   });
-  expect(describedByText).toContain('Local AI draft. Machine transcription, unreviewed. Age inferred from filename. Citations identify');
+  expect(describedByText).toContain('Local AI draft. Machine transcription, unreviewed. Age inferred from filename.');
 
   const localChicago = await localDialog.getByRole('tabpanel', { name: 'Chicago' }).locator('.cite-preview-text').innerText();
   await localDialog.getByRole('tab', { name: 'APA' }).click();
@@ -276,14 +276,14 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   const localBibtex = await localDialog.getByRole('tabpanel', { name: 'BibTeX' }).locator('.cite-preview-code').innerText();
 
   for (const text of [localChicago, localApa, localBibtex]) {
-    expect(text).toContain('Local AI draft (machine transcription, unreviewed)');
+    expect(text).toContain('Local AI draft, generation v1, primary (machine transcription, unreviewed)');
     expect(text).toContain('inferred age 2;06.04');
-    expect(text).toContain(`${baseURL}/sessions/020604-local#p2`);
+    expect(text).toContain(`${baseURL}/sessions/020604-local?transcript=v1#p2`);
     expect(text).not.toContain('Paper lighthouse and harbor bells');
   }
   expect(localChicago).not.toContain('recorded ');
   expect(localApa).toContain('(n.d.)');
-  expect(localBibtex).toContain('@misc{sethtapes_020604-local_p2,');
+  expect(localBibtex).toContain('@misc{sethtapes_020604-local_v1_p2,');
   expect(localBibtex).not.toContain('year         =');
   await page.keyboard.press('Escape');
   await expect(localP2Cite).toBeFocused();
@@ -293,7 +293,7 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   await page.locator('dl.catalog-record').getByRole('button', { name: 'Cite this session' }).click();
   const unagedDialog = page.getByRole('dialog');
   const unagedChicago = await unagedDialog.getByRole('tabpanel', { name: 'Chicago' }).locator('.cite-preview-text').innerText();
-  expect(unagedChicago).toContain('"Session 011103" (recorded April 3, 1983).');
+  expect(unagedChicago).toContain('"Session 011103, archived research transcript" (recorded April 3, 1983).');
   expect(unagedChicago.toLowerCase()).not.toContain('inferred');
   expect(unagedChicago).not.toContain('undefined');
   expect(unagedChicago).not.toContain('Cardboard observatory without audio');
@@ -424,13 +424,15 @@ test('/about renders How to cite section using the shared citation module with k
     await expect(link).toContainText('(opens in a new tab)');
   }
 
-  // Interactive example citation panel copies sethtapes_010626_p42 via keyboard and announces result
+  // Interactive example citation panel copies sethtapes_010626_archived-research_p42 via keyboard and announces result
   const chicagoTab = section.getByRole('tab', { name: 'Chicago' });
   const bibtexTab = section.getByRole('tab', { name: 'BibTeX' });
   await expect(chicagoTab).toHaveAttribute('aria-selected', 'true');
+  await expect(section).toContainText('/sessions/<slug>?transcript=<transcript-id>#p<N>');
+  await expect(section).toContainText('original transcript');
   const chicagoExample = await section.getByRole('tabpanel', { name: 'Chicago' }).locator('.cite-preview-text').innerText();
-  expect(chicagoExample).toContain('"Session 010626, passage 42" (age 1;06.26).');
-  expect(chicagoExample).toContain(`${baseURL}/sessions/010626#p42`);
+  expect(chicagoExample).toContain('"Session 010626, archived research transcript, passage 42" (age 1;06.26).');
+  expect(chicagoExample).toContain(`${baseURL}/sessions/010626?transcript=archived-research#p42`);
 
   await chicagoTab.focus();
   await page.keyboard.press('End');
@@ -439,13 +441,13 @@ test('/about renders How to cite section using the shared citation module with k
 
   const bibtexPanel = section.getByRole('tabpanel', { name: 'BibTeX' });
   const bibtexExample = await bibtexPanel.locator('.cite-preview-code').innerText();
-  expect(bibtexExample).toContain('@misc{sethtapes_010626_p42,');
-  expect(bibtexExample).toContain(`url          = {${baseURL}/sessions/010626#p42},`);
+  expect(bibtexExample).toContain('@misc{sethtapes_010626_archived-research_p42,');
+  expect(bibtexExample).toContain(`url          = {${baseURL}/sessions/010626?transcript=archived-research#p42},`);
 
   const copyBibtex = bibtexPanel.getByRole('button', { name: 'Copy BibTeX citation' });
   await copyBibtex.focus();
   await page.keyboard.press('Enter');
-  await expect(section.locator('.cite-live-status')).toHaveText('Copied BibTeX citation for example session 010626, passage 42.');
+  await expect(section.locator('.cite-live-status')).toHaveText('Copied BibTeX citation for example session 010626, archived research transcript, passage 42.');
   expect(await getCopiedTexts(page)).toEqual([bibtexExample]);
 
   // Zero serious/critical axe violations on /about in light, dark, and system themes
@@ -536,7 +538,7 @@ test('overlapping clipboard writes serialize so the latest requested format wins
     writes.shift()?.resolve();
   });
 
-  await expect(dialog.locator('[role="status"]')).toHaveText('Copied APA citation for session 010815.');
+  await expect(dialog.locator('[role="status"]')).toHaveText('Copied APA citation for session 010815, archived research transcript.');
   const finalClipboard = await page.evaluate(() => ({
     value: (window as unknown as { __clipboardValue: string }).__clipboardValue,
     history: (window as unknown as { __clipboardHistory: string[] }).__clipboardHistory,
