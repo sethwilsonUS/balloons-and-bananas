@@ -260,7 +260,7 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   await localP2Cite.focus();
   await page.keyboard.press('Enter');
   const localDialog = page.getByRole('dialog');
-  await expect(localDialog.getByRole('heading', { level: 2, name: 'Cite session 020604-local, local AI draft (generation v1, primary), passage 2' })).toBeVisible();
+  await expect(localDialog.getByRole('heading', { level: 2, name: 'Cite session 020604-local, collection AI draft (generation v1, primary), passage 2' })).toBeVisible();
 
   // Accessible dialog description has clean punctuation/spacing between badges (no VoiceOver word concatenation)
   const describedByText = await localDialog.evaluate(el => {
@@ -276,7 +276,7 @@ test('passage Cite button copies #pN citations via keyboard across archived rese
   const localBibtex = await localDialog.getByRole('tabpanel', { name: 'BibTeX' }).locator('.cite-preview-code').innerText();
 
   for (const text of [localChicago, localApa, localBibtex]) {
-    expect(text).toContain('Local AI draft, generation v1, primary (machine transcription, unreviewed)');
+    expect(text).toContain('Collection AI draft, generation v1, primary (machine transcription, unreviewed)');
     expect(text).toContain('inferred age 2;06.04');
     expect(text).toContain(`${baseURL}/sessions/020604-local?transcript=v1#p2`);
     expect(text).not.toContain('Paper lighthouse and harbor bells');

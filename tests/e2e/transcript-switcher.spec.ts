@@ -131,8 +131,8 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   const switcher = page.locator('#transcript-switcher');
   await expect(switcher).toBeVisible();
 
-  const v2Btn = switcher.getByRole('button', { name: /Local AI draft · generation v2 · primary transcript \(default\)/ });
-  const v1Btn = switcher.getByRole('button', { name: /Local AI draft · generation v1 · primary transcript \(original\)/ });
+  const v2Btn = switcher.getByRole('button', { name: /Collection AI draft · generation v2 · primary transcript \(default\)/ });
+  const v1Btn = switcher.getByRole('button', { name: /Collection AI draft · generation v1 · primary transcript \(original\)/ });
   await expect(v2Btn).toHaveAttribute('aria-pressed', 'true');
   await expect(v1Btn).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.transcript-line')).toHaveCount(3);
@@ -162,7 +162,7 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   await expect(v1Btn).toHaveAttribute('aria-pressed', 'true');
   await expect(v2Btn).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.transcript-switch-status')).toHaveText(
-    'Showing Local AI draft, generation v1, primary transcript (original). 2 passages.',
+    'Showing Collection AI draft, generation v1, primary transcript (original). 2 passages.',
   );
   await expect(page.locator('.transcript-line')).toHaveCount(2);
   await expect(page.locator('#p2')).toContainText('A gentle breeze turns the bright pinwheel blades.');
@@ -185,7 +185,7 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   // Copy link to passage 2 on v1 copies ?transcript=v1#p2
   await page.locator('#p2').getByRole('button', { name: 'Copy link to passage 2' }).click();
   await expect(page.locator('.transcript-copy-status')).toHaveText(
-    'Copied link to passage 2 (local AI draft (generation v1, primary)).',
+    'Copied link to passage 2 (collection AI draft (generation v1, primary)).',
   );
   expect(await page.evaluate(() => (window as unknown as { __copiedTexts: string[] }).__copiedTexts)).toEqual([
     `${baseURL}/sessions/020912-pinwheel?transcript=v1#p2`,
@@ -195,19 +195,22 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   const p2Cite = page.locator('#p2').getByRole('button', { name: 'Cite passage 2' });
   await p2Cite.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { level: 2, name: 'Cite session 020912-pinwheel, local AI draft (generation v1, primary), passage 2' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { level: 2, name: 'Cite session 020912-pinwheel, collection AI draft (generation v1, primary), passage 2' })).toBeVisible();
   const v1Chicago = await dialog.getByRole('tabpanel', { name: 'Chicago' }).locator('.cite-preview-text').innerText();
-  expect(v1Chicago).toContain('Session 020912-pinwheel, local AI draft (generation v1, primary), passage 2');
+  expect(v1Chicago).toContain('Session 020912-pinwheel, collection AI draft (generation v1, primary), passage 2');
   expect(v1Chicago).toContain(`${baseURL}/sessions/020912-pinwheel?transcript=v1#p2`);
   await dialog.getByRole('tab', { name: 'BibTeX' }).click();
   const v1Bibtex = await dialog.getByRole('tabpanel', { name: 'BibTeX' }).locator('.cite-preview-code').innerText();
   expect(v1Bibtex).toContain('@misc{sethtapes_020912-pinwheel_v1_p2,');
   await page.keyboard.press('Escape');
 
-  // 5. Browser Back restores v2-primary#p3 cleanly, and Forward returns to v1
+  // 5. Browser Back restores v2-primary#p3 cleanly (preserving the live announcement), and Forward returns to v1
   await page.goBack();
   await expect(page).toHaveURL(/transcript=v2-primary.*#p3$/);
   await expect(v2Btn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.transcript-switch-status')).toHaveText(
+    'Showing Collection AI draft, generation v2, primary transcript (default). 3 passages.',
+  );
   await expect(page.locator('.transcript-line')).toHaveCount(3);
   await expect(page.locator('#p3')).toHaveClass(/\bis-linked\b/);
   await expect(page.locator('.source-downloads')).toContainText('020912-v2.txt');
@@ -215,6 +218,9 @@ test('single-transcript sessions render no switcher while multi-transcript sessi
   await page.goForward();
   await expect(page).toHaveURL(/transcript=v1/);
   await expect(v1Btn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.transcript-switch-status')).toHaveText(
+    'Showing Collection AI draft, generation v1, primary transcript (original). 2 passages.',
+  );
   await expect(page.locator('.transcript-line')).toHaveCount(2);
 
   // Print mode hides switcher and prints the currently selected transcript's citation

@@ -267,7 +267,7 @@ test('resolveSessionTranscriptSelection pins unqualified #pN and #t= links to or
 
   const ordered = getOrderedSessionTranscripts(multiSession);
   assert.deepEqual(ordered.map(t => t.id), ['v2-primary', 'v1']);
-  assert.equal(formatTranscriptDescriptor(ordered[0]), 'Local AI draft, generation v2, primary transcript');
+  assert.equal(formatTranscriptDescriptor(ordered[0]), 'Collection AI draft, generation v2, primary transcript');
   assert.equal(
     buildSessionPageUrl('020912-pinwheel', { transcriptId: 'v1', from: '/search?q=pinwheel', hash: '#p2' }),
     '/sessions/020912-pinwheel?transcript=v1&from=%2Fsearch%3Fq%3Dpinwheel#p2',

@@ -170,7 +170,7 @@ test('TalkBank AI draft citations state TalkBank AI draft and include "(machine 
   assert.ok(result.bibtex.includes('  month        = jun,'));
 });
 
-test('local AI draft citations name generation and role, label inferred ages explicitly, omit unknown dates, and carry the AI-draft qualifier', () => {
+test('collection AI draft citations name generation and role, label inferred ages explicitly, omit unknown dates, and carry the AI-draft qualifier', () => {
   const result = buildSessionCitations(localAiInferredSession, {
     passageNumber: 3,
     origin: SITE_ORIGIN,
@@ -184,13 +184,13 @@ test('local AI draft citations name generation and role, label inferred ages exp
 
   assert.equal(
     result.chicago,
-    'Peters, Ann, and Bob Wilson. "Session 020604-local, local AI draft (generation v1, primary), passage 3" (inferred age 2;06.04). Local AI draft, generation v1, primary (machine transcription, unreviewed). In CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Accessed November 27, 2026. https://thesethtapes.example/sessions/020604-local?transcript=v1#p3',
+    'Peters, Ann, and Bob Wilson. "Session 020604-local, collection AI draft (generation v1, primary), passage 3" (inferred age 2;06.04). Collection AI draft, generation v1, primary (machine transcription, unreviewed). In CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Accessed November 27, 2026. https://thesethtapes.example/sessions/020604-local?transcript=v1#p3',
   );
   assert.equal(
     result.apa,
-    'Peters, A., & Wilson, B. (n.d.). Session 020604-local, local AI draft (generation v1, primary), passage 3 (inferred age 2;06.04) [Local AI draft, generation v1, primary (machine transcription, unreviewed)]. CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Retrieved November 27, 2026, from https://thesethtapes.example/sessions/020604-local?transcript=v1#p3',
+    'Peters, A., & Wilson, B. (n.d.). Session 020604-local, collection AI draft (generation v1, primary), passage 3 (inferred age 2;06.04) [Collection AI draft, generation v1, primary (machine transcription, unreviewed)]. CHILDES English Peters/Wilson Corpus (TalkBank, https://doi.org/10.21415/T5NS4D), via The Seth Tapes. Retrieved November 27, 2026, from https://thesethtapes.example/sessions/020604-local?transcript=v1#p3',
   );
-  assert.ok(result.bibtex.includes('Local AI draft, generation v1, primary (machine transcription, unreviewed); inferred age 2;06.04; accessed November 27, 2026'));
+  assert.ok(result.bibtex.includes('Collection AI draft, generation v1, primary (machine transcription, unreviewed); inferred age 2;06.04; accessed November 27, 2026'));
   assert.ok(!result.bibtex.includes('  year         ='), 'BibTeX must not invent a year when no date is known');
   assert.ok(!result.bibtex.includes('  month        ='), 'BibTeX must not invent a month when no date is known');
   assert.ok(!result.chicago.includes('recorded '), 'Chicago must not invent a recording date');
@@ -208,8 +208,8 @@ test('local AI draft citations name generation and role, label inferred ages exp
   assert.notEqual(v2Result.bibtexKey, v1PinwheelResult.bibtexKey);
   assert.equal(v2Result.url, 'https://thesethtapes.example/sessions/020912-pinwheel?transcript=v2-primary#p3');
   assert.equal(v1PinwheelResult.url, 'https://thesethtapes.example/sessions/020912-pinwheel?transcript=v1#p2');
-  assert.ok(v2Result.chicago.includes('Session 020912-pinwheel, local AI draft (generation v2, primary), passage 3'));
-  assert.ok(v1PinwheelResult.chicago.includes('Session 020912-pinwheel, local AI draft (generation v1, primary), passage 2'));
+  assert.ok(v2Result.chicago.includes('Session 020912-pinwheel, collection AI draft (generation v2, primary), passage 3'));
+  assert.ok(v1PinwheelResult.chicago.includes('Session 020912-pinwheel, collection AI draft (generation v1, primary), passage 2'));
 });
 
 test('source age takes precedence over inferredAge when both are present, and missing age/date omit cleanly', () => {

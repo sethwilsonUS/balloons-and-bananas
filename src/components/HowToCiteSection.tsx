@@ -173,10 +173,10 @@ export default function HowToCiteSection({
         <li>
           <strong>Transcript origin:</strong> Every citation states whether the text comes from an{' '}
           <em>archived research transcript</em>, a <em>TalkBank AI draft</em>, or a{' '}
-          <em>local AI draft</em>, along with its generation and role when applicable.
+          <em>collection AI draft</em>, along with its generation and role when applicable.
         </li>
         <li>
-          <strong>Unreviewed machine drafts:</strong> Citations for TalkBank AI drafts and local AI
+          <strong>Unreviewed machine drafts:</strong> Citations for TalkBank AI drafts and collection AI
           drafts always include <code>{AI_DRAFT_QUALIFIER}</code>. Check the audio recording before
           treating draft wording as evidence.
         </li>

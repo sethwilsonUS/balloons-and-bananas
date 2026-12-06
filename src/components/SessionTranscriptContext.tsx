@@ -125,7 +125,7 @@ export function SessionTranscriptProvider({
     syncFromWindowLocation(false);
 
     const handlePopState = () => syncFromWindowLocation(true);
-    const handleHashChange = () => syncFromWindowLocation(false);
+    const handleHashChange = () => syncFromWindowLocation(true);
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('hashchange', handleHashChange);
     return () => {

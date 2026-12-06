@@ -144,7 +144,7 @@ export function formatTranscriptOriginLabel(origin: TranscriptOrigin): string {
     case 'talkbank_ai_draft':
       return 'TalkBank AI draft';
     case 'local_ai_draft':
-      return 'Local AI draft';
+      return 'Collection AI draft';
   }
 }
 

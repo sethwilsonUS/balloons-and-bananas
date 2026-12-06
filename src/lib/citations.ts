@@ -329,8 +329,8 @@ export function formatTranscriptCitationLabel(
         : 'TalkBank AI draft';
     case 'local_ai_draft':
       return qualifiers.length > 0
-        ? `local AI draft (${qualifiers.join(', ')})`
-        : 'local AI draft';
+        ? `collection AI draft (${qualifiers.join(', ')})`
+        : 'collection AI draft';
   }
 }
 
@@ -363,8 +363,8 @@ export function formatOriginCitationDescription(
     case 'local_ai_draft':
       return {
         sentence: qualifiers.length > 0
-          ? `Local AI draft, ${qualifiers.join(', ')} ${AI_DRAFT_QUALIFIER}`
-          : `Local AI draft ${AI_DRAFT_QUALIFIER}`,
+          ? `Collection AI draft, ${qualifiers.join(', ')} ${AI_DRAFT_QUALIFIER}`
+          : `Collection AI draft ${AI_DRAFT_QUALIFIER}`,
         isAiDraft: true,
       };
   }
