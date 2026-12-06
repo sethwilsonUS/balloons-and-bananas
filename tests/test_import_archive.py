@@ -913,16 +913,37 @@ class V2ContractImporterTests(unittest.TestCase):
                     external_metrics={'accuracy': None},
                 )
 
-            # Inside-range external_metrics updates sanitized_sidecar['per_session_metrics'] to match page disclosure
+            # Inside-range external_metrics updates sanitized_sidecar['per_session_metrics'] and model_agreement path to match page disclosure
             in_chat, in_txt, in_json = self._write_triple(
                 v2_dir, role='primary', stem='010600', rel_stem='0wav/010600', inferred_age='1;06.00', inside_range=True,
             )
+            ext_with_agreement = {
+                **metrics_manifest['audio/0wav/010514.wav'],
+                'model_agreement': {
+                    'status': 'computed',
+                    'comparison_available': True,
+                    'comparison_kind': 'v2_base_vs_finetuned',
+                    'comparison_transcript_rel_path': 'comparison/0wav/010600.json',
+                    'word_agreement': 0.91,
+                    'character_agreement': 0.95,
+                    'utterance_count_ratio': 1.0,
+                    'note': 'Model agreement is a diagnostic of consistency, never evidence of accuracy.',
+                },
+            }
             in_rec = IMPORTER.ingest_v2_triple(
                 role='primary', rel_stem='0wav/010600', v2_rel_prefix='transcripts-v2',
                 chat_path=in_chat, readable_path=in_txt, sidecar_path=in_json,
-                external_metrics=metrics_manifest['audio/0wav/010514.wav'],
+                external_metrics=ext_with_agreement,
             )
             self.assertEqual(in_rec['sanitized_sidecar']['per_session_metrics']['accuracy']['wer']['estimate'], 1.15)
+            self.assertEqual(
+                in_rec['sanitized_sidecar']['model_agreement']['comparison_transcript_rel_path'],
+                'comparison/0wav/010600.json',
+            )
+            self.assertEqual(
+                in_rec['sanitized_sidecar']['per_session_metrics']['model_agreement']['comparison_transcript_rel_path'],
+                'comparison/0wav/010600.json',
+            )
 
         # 4. preserved_entry_content(ignore_guide=True) ignores regenerated guide limits and moments on promoted sessions
         prev_tb = {

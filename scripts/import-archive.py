@@ -824,6 +824,7 @@ def sanitize_v2_sidecar(
     rel_stem: str,
     checked_accuracy: dict | None = None,
     checked_model_agreement: dict | None = None,
+    checked_comparison_rel_path: str | None = None,
     inside_range: bool = False,
     inferred_age: str | None = None,
 ) -> dict:
@@ -873,12 +874,16 @@ def sanitize_v2_sidecar(
         }
     agreement_out = None
     if checked_model_agreement is not None:
-        raw_existing_ag = sanitized.get('model_agreement') if isinstance(sanitized.get('model_agreement'), dict) else {}
+        comp_rel_clean = (
+            checked_comparison_rel_path.strip()
+            if isinstance(checked_comparison_rel_path, str) and checked_comparison_rel_path.strip()
+            else None
+        )
         agreement_out = {
             'status': checked_model_agreement['status'],
             'comparison_available': checked_model_agreement['comparisonAvailable'],
             'comparison_kind': checked_model_agreement['comparisonKind'],
-            'comparison_transcript_rel_path': raw_existing_ag.get('comparison_transcript_rel_path'),
+            'comparison_transcript_rel_path': comp_rel_clean,
             'word_agreement': checked_model_agreement['wordAgreement'],
             'character_agreement': checked_model_agreement['characterAgreement'],
             'utterance_count_ratio': checked_model_agreement['utteranceCountRatio'],
@@ -1206,12 +1211,18 @@ def ingest_v2_triple(
     if not passages:
         raise SystemExit(f'{label}: v2 transcript contains zero spoken passages')
 
+    checked_comparison_rel_path = (
+        agreement_raw.get('comparison_transcript_rel_path')
+        if isinstance(agreement_raw, dict) and isinstance(agreement_raw.get('comparison_transcript_rel_path'), str)
+        else None
+    )
     sanitized_sidecar = sanitize_v2_sidecar(
         sidecar,
         role=role,
         rel_stem=rel_stem,
         checked_accuracy=accuracy,
         checked_model_agreement=model_agreement,
+        checked_comparison_rel_path=checked_comparison_rel_path,
         inside_range=inside_range,
         inferred_age=inferred_age,
     )
