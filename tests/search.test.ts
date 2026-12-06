@@ -428,12 +428,32 @@ test('default search covers only defaultTranscript + guides while widened search
     ['v2-primary#p1', 'v1#p1'],
   );
 
-  // Non-default transcript sourceName ("020912-v1.json") is found and attributed to v1 only when widened.
+  // Non-default transcript sourceName ("020912-v1.json") and default sourceName ("020912-v2.txt") attribute their transcripts in widened mode.
   assert.equal(fixtureSearch({ query: '020912-v1.json' }).total, 0);
   const widenedSourceName = fixtureSearch({ query: '020912-v1.json', widened: true });
   assert.equal(widenedSourceName.total, 1);
   assert.equal(widenedSourceName.results[0].matchedIn, 'transcript');
   assert.equal(widenedSourceName.results[0].matchedTranscriptId, 'v1');
+
+  const widenedDefaultSourceName = fixtureSearch({ query: '020912-v2.txt', widened: true });
+  assert.equal(widenedDefaultSourceName.total, 1);
+  assert.equal(widenedDefaultSourceName.results[0].matchedIn, 'transcript');
+  assert.equal(widenedDefaultSourceName.results[0].matchedTranscriptId, 'v2-primary');
+
+  // Mixed guide+transcript query ("afternoon breeze", where "afternoon" is ONLY in overview) keeps guide hit without false transcript attribution.
+  const mixedGuideTranscript = fixtureSearch({ query: 'afternoon breeze', widened: true });
+  assert.equal(mixedGuideTranscript.total, 1);
+  assert.equal(mixedGuideTranscript.results[0].matchedIn, 'guide');
+  assert.equal(mixedGuideTranscript.results[0].transcriptHits, undefined);
+
+  // Widened origin-filter browse (without query/marker) surfaces same-origin multi-transcript hits.
+  const widenedOriginBrowse = fixtureSearch({ origin: 'local_ai_draft', widened: true });
+  const pinwheelBrowse = widenedOriginBrowse.results.find(r => r.session.slug === '020912-pinwheel');
+  assert.ok(pinwheelBrowse);
+  assert.deepEqual(
+    pinwheelBrowse.transcriptHits?.map(hit => hit.transcriptId),
+    ['v2-primary', 'v1'],
+  );
 
   // Guide + multi-transcript word ("breeze") surfaces guide excerpt AND both transcript hits grouped under the session.
   const widenedBreeze = fixtureSearch({ query: 'breeze', widened: true });
@@ -496,4 +516,72 @@ test('default search covers only defaultTranscript + guides while widened search
   assert.equal(anyMarker.total, 1);
   assert.equal(anyMarker.results[0].transcriptHits?.[0].transcriptId, 'v2-evaluation');
   assert.equal(anyMarker.results[0].transcriptHits?.[0].linguisticEvidence?.count, 1);
+});
+
+test('widened search computes relevance score only from transcripts surviving the origin filter', () => {
+  const rankData: ArchiveData = {
+    ...data,
+    sessions: [
+      mockSession('excluded-high-rank', {
+        slug: '020100',
+        origin: 'local_ai_draft',
+        ages: ['2;01.00'],
+        title: 'Local draft lower match',
+        overview: '',
+        defaultTranscriptId: 'archived-high',
+        originalTranscriptId: 'archived-high',
+        transcript: [{ speaker: 'Child (CHI, target child)', text: 'lantern lantern lantern .' }],
+        transcripts: [
+          {
+            id: 'archived-high',
+            transcriptOrigin: 'archived_research',
+            generation: null,
+            role: 'source',
+            sourceName: '020100.cha',
+            sources: [],
+            passages: [{ speaker: 'Child (CHI, target child)', text: 'lantern lantern lantern .' }],
+            sourceSha256: 'c'.repeat(64),
+          },
+          {
+            id: 'local-low',
+            transcriptOrigin: 'local_ai_draft',
+            generation: 'v1',
+            role: 'primary',
+            sourceName: '020100-v1.txt',
+            sources: [],
+            passages: [{ text: 'quiet room with one lantern nearby .' }],
+            sourceSha256: 'd'.repeat(64),
+          },
+        ],
+      }),
+      mockSession('surviving-high-rank', {
+        slug: '020200',
+        origin: 'local_ai_draft',
+        ages: ['2;02.00'],
+        title: 'Lantern parade',
+        overview: '',
+        defaultTranscriptId: 'local-high',
+        originalTranscriptId: 'local-high',
+        transcript: [{ text: 'lantern lantern lantern .' }],
+        transcripts: [
+          {
+            id: 'local-high',
+            transcriptOrigin: 'local_ai_draft',
+            generation: 'v1',
+            role: 'primary',
+            sourceName: '020200-v1.txt',
+            sources: [],
+            passages: [{ text: 'lantern lantern lantern .' }],
+            sourceSha256: 'e'.repeat(64),
+          },
+        ],
+      }),
+    ],
+  };
+  const rankSearch = makeSearch(rankData);
+  const filtered = rankSearch({ query: 'lantern', origin: 'local_ai_draft', widened: true });
+  assert.equal(filtered.total, 2);
+  assert.equal(filtered.results[0].session.id, 'surviving-high-rank');
+  assert.equal(filtered.results[1].session.id, 'excluded-high-rank');
+  assert.equal(filtered.results[1].matchedTranscriptId, 'local-low');
 });

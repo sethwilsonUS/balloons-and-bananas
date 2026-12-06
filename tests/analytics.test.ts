@@ -180,6 +180,16 @@ test('Pro events fit two properties and Plus expands to eight without changing c
   assert.deepEqual('ed' in pro && pro.ed, { results: 7, queryLength: 11 });
   assert.equal('en' in pro && pro.en, 'search_completed');
   assert.equal('en' in plus && plus.en, 'search_completed');
+
+  const plusWithWidenedTheme = analyticsCollectorBody('event', {
+    en: 'search_completed',
+    ed: {
+      queryLength: 11, wordCount: 2, results: 7, page: 1, view: 'details', widened: true, theme: 'Learning and questions', origin: 'archived_research',
+    },
+  }, 8)!;
+  assert.equal('ed' in plusWithWidenedTheme && Object.keys(plusWithWidenedTheme.ed).length, 8);
+  assert.equal('ed' in plusWithWidenedTheme && plusWithWidenedTheme.ed.widened, true);
+  assert.equal('ed' in plusWithWidenedTheme && plusWithWidenedTheme.ed.theme, 'Learning and questions');
 });
 
 test('virtual page sanitizer never retains unrecognized paths, query strings or hashes', () => {

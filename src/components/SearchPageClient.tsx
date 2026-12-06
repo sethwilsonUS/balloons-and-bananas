@@ -353,9 +353,9 @@ export default function SearchPageClient({
             page: data.page,
             view: 'concordance',
             widened: urlState.widened,
-            origin: urlState.origin,
-            marker: urlState.marker,
-            theme: urlState.topic,
+            ...(urlState.origin ? { origin: urlState.origin } : {}),
+            ...(urlState.marker ? { marker: urlState.marker } : {}),
+            ...(urlState.topic ? { theme: urlState.topic } : {}),
           });
         };
         pendingSearchAnalytics.current?.cancel();
@@ -470,9 +470,9 @@ export default function SearchPageClient({
             page: data.page,
             view: sessionView,
             widened: urlState.widened,
-            origin: urlState.origin,
-            marker: urlState.marker,
-            theme: urlState.topic,
+            ...(urlState.origin ? { origin: urlState.origin } : {}),
+            ...(urlState.marker ? { marker: urlState.marker } : {}),
+            ...(urlState.topic ? { theme: urlState.topic } : {}),
           });
         };
         pendingSearchAnalytics.current?.cancel();
@@ -672,6 +672,7 @@ export default function SearchPageClient({
 
   const handleWidenedChange = (checked: boolean) => {
     cancelQueryDebounce();
+    cancelFocusResultsFrame();
     pendingViewChange.current = false;
     focusResultsOnLoad.current = false;
     submittedDraftRef.current = false;

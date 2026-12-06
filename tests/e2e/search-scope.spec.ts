@@ -78,6 +78,11 @@ test('default search excludes non-default v1 transcript words until keyboard-ope
   await expect(widenedCheckbox).toBeChecked();
   await expect(page.locator('.results-toolbar h2')).toHaveText('1 session');
 
+  // Reloading preserves widened state from the URL.
+  await page.reload();
+  await expect(widenedCheckbox).toBeChecked();
+  await expect(page.locator('.results-toolbar h2')).toHaveText('1 session');
+
   const groupedHits = page.locator('.widened-transcript-hits .widened-transcript-hit');
   await expect(groupedHits).toHaveCount(1);
   await expect(groupedHits.first()).toContainText('Collection AI draft (unreviewed)');
@@ -181,9 +186,9 @@ test('concordance defaults to defaultTranscript only, expands to non-default tra
   await expect(page.locator('.results-toolbar h2')).toHaveText('5 matching passages');
   await expect(page.locator('table.concordance-table caption')).toContainText('including all transcripts: 5 passages across 1 session');
   await expect(rows).toHaveCount(5);
-  await expect(rows.nth(0).locator('th[scope="row"]')).toContainText('v2-primary');
-  await expect(rows.nth(3).locator('th[scope="row"]')).toContainText('generation v1 · primary transcript · v1');
-  await expect(rows.nth(4).locator('th[scope="row"]')).toContainText('generation v1 · primary transcript · v1');
+  await expect(rows.nth(0).locator('th[scope="row"] a')).toContainText('v2-primary');
+  await expect(rows.nth(3).locator('th[scope="row"] a')).toContainText('generation v1 · primary transcript · v1');
+  await expect(rows.nth(4).locator('th[scope="row"] a')).toContainText('generation v1 · primary transcript · v1');
 
   // Guide-only word ("balcony") never appears in concordance even when widened.
   await page.goto('/search?q=balcony&view=concordance&widened=1');

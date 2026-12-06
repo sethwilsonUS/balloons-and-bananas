@@ -218,6 +218,76 @@ function sessionGuideText(session: Session): string {
   ].join('\n');
 }
 
+function sessionGuideOnlyText(session: Session): string {
+  return [
+    session.title,
+    ...session.recordings.map(r => r.name),
+    session.topics.join(' '),
+    session.overview,
+    ...session.moments.map(moment => `${moment.title}: ${moment.description}`),
+  ].join('\n');
+}
+
+function boundedEditDistance(a: string, b: string, maxDistance: number): number {
+  if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const curr = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      curr.push(val);
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDistance) return maxDistance + 1;
+    prev = curr;
+  }
+  return prev[b.length];
+}
+
+function transcriptCoversAllQueryTerms(
+  passages: readonly Passage[],
+  terms: readonly string[],
+  hit: MiniSearchResult | undefined,
+): boolean {
+  if (!terms.length) return false;
+  const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
+  if (!matchedFields.has('transcript')) return false;
+  const foldedTranscript = fold(passages.map(passage => passage.text).join('\n'));
+  const transcriptTokens = matchedTermsForField(hit, 'transcript');
+  return terms.every(term => {
+    if (foldedTranscript.includes(term)) return true;
+    return transcriptTokens.some(token => {
+      if (token.startsWith(term)) return true;
+      const maxEdits = Math.floor(Math.max(term.length, token.length) * 0.2);
+      return maxEdits > 0 && boundedEditDistance(term, token, maxEdits) <= maxEdits;
+    });
+  });
+}
+
+function transcriptSourceMatchesQuery(
+  sourceName: string,
+  terms: readonly string[],
+  foldedGuideOnlyText: string,
+  hit: MiniSearchResult | undefined,
+): boolean {
+  const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
+  if (!matchedFields.has('sourceName')) return false;
+  const foldedSource = fold(sourceName);
+  const sourceTokens = matchedTermsForField(hit, 'sourceName');
+  return terms.some(term => {
+    if (foldedGuideOnlyText.includes(term)) return false;
+    if (foldedSource.includes(term)) return true;
+    return sourceTokens.some(token => {
+      if (!foldedSource.includes(token)) return false;
+      if (token.startsWith(term)) return true;
+      const maxEdits = Math.floor(Math.max(term.length, token.length) * 0.2);
+      return maxEdits > 0 && boundedEditDistance(term, token, maxEdits) <= maxEdits;
+    });
+  });
+}
+
 const MINISEARCH_OPTIONS = {
   fields: ['title', 'sourceName', 'topics', 'overview', 'moments', 'transcript'],
   idField: 'id',
@@ -249,30 +319,41 @@ export function makeSearch(data: ArchiveData) {
     };
   }));
 
-  const widenedDocs = new Map<string, { session: Session; transcript: SessionTranscript }>();
-  const widenedIndex = new MiniSearch(MINISEARCH_OPTIONS);
-  const widenedDocuments: Array<Record<string, string>> = [];
-  let docSeq = 0;
-  for (const session of data.sessions) {
-    const ordered = resolveSessionTranscripts(session);
-    const momentsText = session.moments.map(moment => `${moment.title} ${moment.description}`).join('\n');
-    const topicsText = session.topics.join(' ');
-    const recordingNames = session.recordings.map(r => r.name);
-    for (const transcript of ordered) {
-      const docId = String(docSeq++);
-      widenedDocs.set(docId, { session, transcript });
-      widenedDocuments.push({
-        id: docId,
-        title: session.title,
-        sourceName: [transcript.sourceName, ...recordingNames].join(' '),
-        topics: topicsText,
-        overview: session.overview,
-        moments: momentsText,
-        transcript: transcript.passages.map(passage => passage.text).join('\n'),
-      });
+  let widenedIndex: MiniSearch | undefined;
+  let widenedDocs: Map<string, { session: Session; transcript: SessionTranscript }> | undefined;
+
+  function ensureWidenedIndex() {
+    if (widenedIndex && widenedDocs) {
+      return { widenedIndex, widenedDocs };
     }
+    const docs = new Map<string, { session: Session; transcript: SessionTranscript }>();
+    const index = new MiniSearch(MINISEARCH_OPTIONS);
+    const documents: Array<Record<string, string>> = [];
+    let docSeq = 0;
+    for (const session of data.sessions) {
+      const ordered = resolveSessionTranscripts(session);
+      const momentsText = session.moments.map(moment => `${moment.title} ${moment.description}`).join('\n');
+      const topicsText = session.topics.join(' ');
+      const recordingNames = session.recordings.map(r => r.name);
+      for (const transcript of ordered) {
+        const docId = String(docSeq++);
+        docs.set(docId, { session, transcript });
+        documents.push({
+          id: docId,
+          title: session.title,
+          sourceName: [transcript.sourceName, ...recordingNames].join(' '),
+          topics: topicsText,
+          overview: session.overview,
+          moments: momentsText,
+          transcript: transcript.passages.map(passage => passage.text).join('\n'),
+        });
+      }
+    }
+    index.addAll(documents);
+    widenedIndex = index;
+    widenedDocs = docs;
+    return { widenedIndex, widenedDocs };
   }
-  widenedIndex.addAll(widenedDocuments);
 
   function searchWidened(request: SearchRequest): SearchResponse {
     const pageSize: SearchPageSize = request.pageSize === 36 ? 36 : 18;
@@ -291,26 +372,23 @@ export function makeSearch(data: ArchiveData) {
     }
     interface SessionBucket {
       session: Session;
-      bestScore: number;
       hitsByTranscriptId: Map<string, MiniSearchResult>;
     }
 
     const buckets = new Map<string, SessionBucket>();
     if (query) {
-      const rawHits = widenedIndex.search(query);
+      const widened = ensureWidenedIndex();
+      const rawHits = widened.widenedIndex.search(query);
       for (const rawHit of rawHits) {
-        const doc = widenedDocs.get(String(rawHit.id));
+        const doc = widened.widenedDocs.get(String(rawHit.id));
         if (!doc) continue;
         let bucket = buckets.get(doc.session.id);
         if (!bucket) {
           bucket = {
             session: doc.session,
-            bestScore: rawHit.score,
             hitsByTranscriptId: new Map(),
           };
           buckets.set(doc.session.id, bucket);
-        } else if (rawHit.score > bucket.bestScore) {
-          bucket.bestScore = rawHit.score;
         }
         bucket.hitsByTranscriptId.set(doc.transcript.id, rawHit);
       }
@@ -318,7 +396,6 @@ export function makeSearch(data: ArchiveData) {
       for (const session of data.sessions) {
         buckets.set(session.id, {
           session,
-          bestScore: 0,
           hitsByTranscriptId: new Map(),
         });
       }
@@ -340,19 +417,24 @@ export function makeSearch(data: ArchiveData) {
 
       const ordered = resolveSessionTranscripts(session);
       const candidates: CandidateTranscript[] = [];
+      let bestScore = 0;
       for (const transcript of ordered) {
-        if (query && !bucket.hitsByTranscriptId.has(transcript.id)) continue;
+        const hit = bucket.hitsByTranscriptId.get(transcript.id);
+        if (query && !hit) continue;
         if (request.origin && transcript.transcriptOrigin !== request.origin) continue;
         const evidence = sessionEvidence?.get(transcript.id);
         if (linguisticBySession && !evidence) continue;
+        if (hit && hit.score > bestScore) {
+          bestScore = hit.score;
+        }
         candidates.push({
           transcript,
-          hit: bucket.hitsByTranscriptId.get(transcript.id),
+          hit,
           evidence,
         });
       }
       if (candidates.length === 0) continue;
-      qualified.push({ session, bestScore: bucket.bestScore, candidates });
+      qualified.push({ session, bestScore, candidates });
     }
 
     const sort: SearchSort = request.sort ?? (query ? 'relevance' : 'age-asc');
@@ -383,18 +465,26 @@ export function makeSearch(data: ArchiveData) {
               linguisticEvidence: candidate.evidence,
             });
           }
-        } else if (request.origin) {
+        } else if (
+          request.origin
+          && (
+            candidates.length > 1
+            || candidates.some(
+              candidate =>
+                candidate.transcript.transcriptOrigin !== session.origin
+                || candidate.transcript.id !== session.defaultTranscriptId,
+            )
+          )
+        ) {
           for (const candidate of candidates) {
-            if (candidate.transcript.transcriptOrigin !== session.origin) {
-              transcriptHits.push({
-                transcriptId: candidate.transcript.id,
-                transcriptOrigin: candidate.transcript.transcriptOrigin,
-                generation: candidate.transcript.generation,
-                role: candidate.transcript.role,
-                sourceName: candidate.transcript.sourceName,
-                excerpt: '',
-              });
-            }
+            transcriptHits.push({
+              transcriptId: candidate.transcript.id,
+              transcriptOrigin: candidate.transcript.transcriptOrigin,
+              generation: candidate.transcript.generation,
+              role: candidate.transcript.role,
+              sourceName: candidate.transcript.sourceName,
+              excerpt: '',
+            });
           }
         }
 
@@ -416,28 +506,24 @@ export function makeSearch(data: ArchiveData) {
         };
       }
 
-      const foldedGuideText = fold(sessionGuideText(session));
+      const foldedGuideOnlyText = fold(sessionGuideOnlyText(session));
       const anyTranscriptMatchedField = candidates.some(candidate =>
         new Set(Object.values(candidate.hit?.match ?? {}).flat()).has('transcript'),
       );
-      const anySourceMatchedField = candidates.some(candidate => {
-        const fields = new Set(Object.values(candidate.hit?.match ?? {}).flat());
-        const foldedSource = fold(candidate.transcript.sourceName);
-        return fields.has('sourceName') && terms.some(t => !foldedGuideText.includes(t) && foldedSource.includes(t));
-      });
-      const inGuide = terms.every(t => foldedGuideText.includes(t)) || (!anyTranscriptMatchedField && !anySourceMatchedField);
+      const anySourceMatchedField = candidates.some(candidate =>
+        transcriptSourceMatchesQuery(candidate.transcript.sourceName, terms, foldedGuideOnlyText, candidate.hit),
+      );
+      const inGuide = terms.every(t => foldedGuideOnlyText.includes(t)) || (!anyTranscriptMatchedField && !anySourceMatchedField);
 
       const transcriptHits: TranscriptSearchHit[] = [];
       for (const candidate of candidates) {
         const { transcript, hit, evidence } = candidate;
         const matchedFields = new Set(Object.values(hit?.match ?? {}).flat());
-        const foldedSource = fold(transcript.sourceName);
-        const sourceMatched = matchedFields.has('sourceName')
-          && terms.some(t => !foldedGuideText.includes(t) && foldedSource.includes(t));
+        const sourceMatched = transcriptSourceMatchesQuery(transcript.sourceName, terms, foldedGuideOnlyText, hit);
 
         if (!inGuide) {
           if (matchedFields.has('transcript')) {
-            const match = pickTranscriptMatchForPassages(transcript.passages, terms, foldedGuideText, hit);
+            const match = pickTranscriptMatchForPassages(transcript.passages, terms, foldedGuideOnlyText, hit);
             transcriptHits.push({
               transcriptId: transcript.id,
               transcriptOrigin: transcript.transcriptOrigin,
@@ -461,12 +547,8 @@ export function makeSearch(data: ArchiveData) {
           }
         } else {
           // Even when the guide already covers all query terms, widened mode surfaces
-          // each transcript that also matched query terms in its speech text.
-          const foldedTranscript = fold(transcript.passages.map(passage => passage.text).join('\n'));
-          const transcriptCoversTerms = matchedFields.has('transcript')
-            && terms.length > 0
-            && (terms.every(term => foldedTranscript.includes(term)) || matchedTermsForField(hit, 'transcript').length > 0);
-          if (transcriptCoversTerms) {
+          // a transcript hit only when that transcript covers EVERY query term itself.
+          if (transcriptCoversAllQueryTerms(transcript.passages, terms, hit)) {
             const match = pickTranscriptMatchForPassages(transcript.passages, terms, '', hit);
             transcriptHits.push({
               transcriptId: transcript.id,
@@ -478,7 +560,7 @@ export function makeSearch(data: ArchiveData) {
               ...(match.matchedPassage !== undefined ? { matchedPassage: match.matchedPassage } : {}),
               ...(evidence ? { linguisticEvidence: evidence } : {}),
             });
-          } else if (evidence) {
+          } else if (sourceMatched || evidence) {
             transcriptHits.push({
               transcriptId: transcript.id,
               transcriptOrigin: transcript.transcriptOrigin,
@@ -486,7 +568,7 @@ export function makeSearch(data: ArchiveData) {
               role: transcript.role,
               sourceName: transcript.sourceName,
               excerpt: '',
-              linguisticEvidence: evidence,
+              ...(evidence ? { linguisticEvidence: evidence } : {}),
             });
           }
         }

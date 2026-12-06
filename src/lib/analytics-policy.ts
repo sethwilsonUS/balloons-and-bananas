@@ -26,7 +26,7 @@ const audio = { ...recording, audioId: assetId };
 // This is also enforced on the server: no arbitrary text field is accepted.
 // Property order prioritizes the two dimensions available without Analytics Plus.
 const schemas = {
-  search_completed: { results: integer(1_000_000), queryLength: integer(300), wordCount: integer(300), page: integer(100_000, 1), view, widened: boolean, origin: optional(origin), marker: optional(isLinguisticMarkerId), theme: optional(themes) },
+  search_completed: { results: integer(1_000_000), queryLength: integer(300), wordCount: integer(300), page: integer(100_000, 1), view, widened: boolean, theme: optional(themes), origin: optional(origin), marker: optional(isLinguisticMarkerId) },
   section_view: { section: oneOf('overview', 'recordings', 'research', 'about') },
   recording_view: recording,
   recording_open: { recordingId, action: oneOf('guide', 'passage'), origin, view, passage: integer(1_000_000, 1) },

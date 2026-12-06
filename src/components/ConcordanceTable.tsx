@@ -103,14 +103,14 @@ export default function ConcordanceTable({
                     </span>
                     {' '}
                     <span className="concordance-session-title">{row.sessionTitle}</span>
+                    {' '}
+                    <span className="small muted concordance-transcript-label">
+                      {transcriptLabel}
+                    </span>
                   </a>
                   {' '}
                   <span className={`origin-badge concordance-origin ${row.origin}`}>
                     {concordanceOriginLabels[row.origin]}
-                  </span>
-                  {' '}
-                  <span className="small muted concordance-transcript-label">
-                    {transcriptLabel}
                   </span>
                 </th>
                 <td className="concordance-age-cell">

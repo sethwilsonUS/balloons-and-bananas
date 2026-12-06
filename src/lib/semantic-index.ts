@@ -230,7 +230,13 @@ export async function buildSemanticIndex(
   if (!Number.isSafeInteger(dimensions) || dimensions < 1) {
     throw new RangeError('Embedding dimensions must be a positive integer.');
   }
-  const batchSize = Math.max(1, Math.floor(options.batchSize ?? DEFAULT_EMBEDDING_BATCH_SIZE));
+  if (
+    options.batchSize !== undefined
+    && (typeof options.batchSize !== 'number' || !Number.isSafeInteger(options.batchSize) || options.batchSize < 1)
+  ) {
+    throw new RangeError('Embedding batchSize must be a positive integer.');
+  }
+  const batchSize = options.batchSize ?? DEFAULT_EMBEDDING_BATCH_SIZE;
 
   const chunks = buildDefaultSemanticChunks(sessions);
   const previous = options.previousIndex ?? null;

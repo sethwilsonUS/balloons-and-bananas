@@ -199,3 +199,20 @@ test('parseSemanticIndexManifest rejects malformed records, dimension mismatches
     );
   }
 });
+
+test('buildSemanticIndex rejects invalid batchSize values rather than dropping vectors', async () => {
+  const rawFixture = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const fixtureData = parseStoredArchiveData(rawFixture);
+  const calls: Array<{ texts: readonly string[]; modelId: string; dimensions: number }> = [];
+  for (const badBatchSize of [NaN, 0, -1, 1.5, Infinity]) {
+    await assert.rejects(
+      () =>
+        buildSemanticIndex(fixtureData.sessions, {
+          embedder: deterministicEmbedder(calls),
+          batchSize: badBatchSize,
+        }),
+      RangeError,
+    );
+  }
+  assert.equal(calls.length, 0);
+});
