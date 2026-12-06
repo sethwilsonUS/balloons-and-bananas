@@ -3,6 +3,13 @@ import type { LinguisticMarkerId, LinguisticSpeaker } from './linguistic-markers
 export type TranscriptOrigin = 'archived_research' | 'talkbank_ai_draft' | 'local_ai_draft';
 export type TranscriptRole = 'source' | 'primary' | 'comparison' | 'evaluation';
 export type PassageSpeakerKind = 'source' | 'ai';
+export type LinguisticChildScope = 'source' | 'ai';
+export interface LinguisticScopeCounts {
+  sourceChildPassages: number;
+  sourceChildSessions: number;
+  aiChildPassages: number;
+  aiChildSessions: number;
+}
 export type AiSpeakerDisplayLabel =
   | 'Child · AI label'
   | 'Father · AI label'
@@ -166,6 +173,7 @@ export interface SearchRequest {
   sort?: SearchSort;
   marker?: LinguisticMarkerId | '';
   speaker?: LinguisticSpeaker;
+  aiChild?: boolean;
   widened?: boolean;
 }
 export interface ConcordanceRequest {
@@ -178,6 +186,7 @@ export interface ConcordanceRequest {
   pageSize?: ConcordancePageSize;
   marker?: LinguisticMarkerId | '';
   speaker?: LinguisticSpeaker;
+  aiChild?: boolean;
   widened?: boolean;
 }
 export interface ConcordanceRow {
@@ -194,6 +203,7 @@ export interface ConcordanceRow {
   /** 1-based transcript passage number (`#p<N>`). */
   passageNumber: number;
   speaker: string | null;
+  childScope?: LinguisticChildScope;
   start: number | null;
   leftContext: string;
   match: string;
@@ -206,6 +216,7 @@ export interface ConcordanceResponse {
   page: number;
   pages: number;
   pageSize: ConcordancePageSize;
+  scopeCounts?: LinguisticScopeCounts;
 }
 export interface LinguisticEvidence {
   marker: LinguisticMarkerId;
@@ -222,6 +233,7 @@ export interface TranscriptSearchHit {
   /** 1-based transcript passage number when a specific passage matched. */
   matchedPassage?: number;
   linguisticEvidence?: LinguisticEvidence;
+  linguisticChildScope?: LinguisticChildScope;
 }
 export interface SearchResult {
   session: SessionCard;
@@ -240,5 +252,13 @@ export interface SearchResult {
   /** Per-transcript hits grouped under this session when widened search is active. */
   transcriptHits?: TranscriptSearchHit[];
   linguisticEvidence?: LinguisticEvidence;
+  linguisticChildScope?: LinguisticChildScope;
 }
-export interface SearchResponse { results: SearchResult[]; total: number; page: number; pages: number; pageSize: SearchPageSize }
+export interface SearchResponse {
+  results: SearchResult[];
+  total: number;
+  page: number;
+  pages: number;
+  pageSize: SearchPageSize;
+  linguisticScopeCounts?: LinguisticScopeCounts;
+}

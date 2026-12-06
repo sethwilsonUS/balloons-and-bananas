@@ -1,6 +1,6 @@
 import { compareParsedAges, compareSessionsByAge, effectiveSessionAge, isValidAgeMonths, sessionMatchesAgeRange } from './age';
 import { isLinguisticMarkerId, isLinguisticSpeaker } from './linguistic-markers';
-import { passageMatchesMarker, passageMatchesSpeakerScope, passageSpeechText } from './linguistic-search';
+import { passageChildScope, passageMatchesMarker, passageMatchesSpeakerScope, passageSpeechText } from './linguistic-search';
 import { isTranscriptOrigin } from './results-view';
 import { getDefaultTranscript, getOrderedSessionTranscripts } from './sessions';
 import type {
@@ -9,6 +9,8 @@ import type {
   ConcordanceRequest,
   ConcordanceResponse,
   ConcordanceRow,
+  LinguisticChildScope,
+  LinguisticScopeCounts,
   Passage,
   Session,
   SessionTranscript,
@@ -92,6 +94,10 @@ export function parseConcordanceBody(
   if (input.widened !== undefined) {
     if (typeof input.widened !== 'boolean') return { ok: false, error: 'Invalid widened search flag.' };
     request.widened = input.widened;
+  }
+  if (input.aiChild !== undefined) {
+    if (typeof input.aiChild !== 'boolean') return { ok: false, error: 'Invalid AI-attributed child speech flag.' };
+    request.aiChild = input.aiChild;
   }
 
   return { ok: true, request };
@@ -386,6 +392,7 @@ interface PendingConcordanceMatch {
   passageNumber: number;
   speech: string;
   offsets: MatchOffsets;
+  childScope?: LinguisticChildScope;
 }
 
 function resolveDefaultTranscriptForConcordance(session: Session): SessionTranscript {
@@ -410,8 +417,25 @@ export function makeConcordance(data: ArchiveData) {
   return function concordance(request: ConcordanceRequest): ConcordanceResponse {
     const pageSize: ConcordancePageSize = CONCORDANCE_PAGE_SIZE;
     const compiled = compileConcordanceQuery(request.query ?? '');
+    const marker = request.marker || '';
+    // Default speaker scope is 'child' when a linguistic marker is selected
+    // (matching linguistic search provenance rules), else 'any' for open concordance queries.
+    const speaker = request.speaker ?? (marker ? 'child' : 'any');
+    const includeAiChild = speaker === 'child' && Boolean(request.aiChild);
+    const scopeCounts: LinguisticScopeCounts | undefined = includeAiChild
+      ? { sourceChildPassages: 0, sourceChildSessions: 0, aiChildPassages: 0, aiChildSessions: 0 }
+      : undefined;
+
     if (!compiled) {
-      return { rows: [], total: 0, sessionCount: 0, page: 1, pages: 1, pageSize };
+      return {
+        rows: [],
+        total: 0,
+        sessionCount: 0,
+        page: 1,
+        pages: 1,
+        pageSize,
+        ...(scopeCounts ? { scopeCounts } : {}),
+      };
     }
 
     const origin = request.origin || '';
@@ -420,13 +444,16 @@ export function makeConcordance(data: ArchiveData) {
     const ageMin = isValidAgeMonths(request.ageMin) ? request.ageMin : undefined;
     const ageMax = isValidAgeMonths(request.ageMax) ? request.ageMax : undefined;
     if (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax) {
-      return { rows: [], total: 0, sessionCount: 0, page: 1, pages: 1, pageSize };
+      return {
+        rows: [],
+        total: 0,
+        sessionCount: 0,
+        page: 1,
+        pages: 1,
+        pageSize,
+        ...(scopeCounts ? { scopeCounts } : {}),
+      };
     }
-
-    const marker = request.marker || '';
-    // Default speaker scope is 'child' when a linguistic marker is selected
-    // (matching linguistic search provenance rules), else 'any' for open concordance queries.
-    const speaker = request.speaker ?? (marker ? 'child' : 'any');
 
     const requestedPage = Math.max(1, Math.floor(Number.isFinite(request.page) ? request.page! : 1));
     const windowStart = (requestedPage - 1) * pageSize;
@@ -450,22 +477,35 @@ export function makeConcordance(data: ArchiveData) {
         : [resolveDefaultTranscriptForConcordance(session)];
 
       let sessionMatched = false;
+      let sessionSourceMatched = false;
+      let sessionAiMatched = false;
 
       for (const transcript of transcripts) {
         if (origin && transcript.transcriptOrigin !== origin) continue;
-        if (speaker === 'child' && transcript.transcriptOrigin !== 'archived_research') continue;
+        if (speaker === 'child' && !includeAiChild && transcript.transcriptOrigin !== 'archived_research') continue;
 
         for (let index = 0; index < transcript.passages.length; index += 1) {
           const passage = transcript.passages[index];
-          if (!passageMatchesSpeakerScope(passage, transcript.transcriptOrigin, speaker)) continue;
+          if (!passageMatchesSpeakerScope(passage, transcript.transcriptOrigin, speaker, { aiChild: includeAiChild })) continue;
 
           const speech = passageSpeechText(passage, transcript.transcriptOrigin);
           if (!speech) continue;
 
-          if (marker && !passageMatchesMarker(passage, transcript.transcriptOrigin, marker, speaker)) continue;
+          if (marker && !passageMatchesMarker(passage, transcript.transcriptOrigin, marker, speaker, { aiChild: includeAiChild })) continue;
 
           const offsets = findConcordanceMatchOffsets(speech, compiled);
           if (!offsets) continue;
+
+          const childScope = includeAiChild ? (passageChildScope(passage, transcript.transcriptOrigin) ?? undefined) : undefined;
+          if (scopeCounts) {
+            if (childScope === 'source') {
+              scopeCounts.sourceChildPassages += 1;
+              sessionSourceMatched = true;
+            } else if (childScope === 'ai') {
+              scopeCounts.aiChildPassages += 1;
+              sessionAiMatched = true;
+            }
+          }
 
           sessionMatched = true;
           const matchIndex = total;
@@ -485,6 +525,7 @@ export function makeConcordance(data: ArchiveData) {
               passageNumber: index + 1,
               speech,
               offsets,
+              ...(childScope ? { childScope } : {}),
             };
             if (inRequestedWindow) {
               requestedPageMatches.push(pending);
@@ -497,13 +538,17 @@ export function makeConcordance(data: ArchiveData) {
       }
 
       if (sessionMatched) sessionCount += 1;
+      if (scopeCounts) {
+        if (sessionSourceMatched) scopeCounts.sourceChildSessions += 1;
+        if (sessionAiMatched) scopeCounts.aiChildSessions += 1;
+      }
     }
 
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(pages, requestedPage);
     const selected = requestedPage <= pages ? requestedPageMatches : lastPageMatches;
 
-    const rows: ConcordanceRow[] = selected.map(({ session, transcript, passage, passageNumber, speech, offsets }) => {
+    const rows: ConcordanceRow[] = selected.map(({ session, transcript, passage, passageNumber, speech, offsets, childScope }) => {
       const slice = formatConcordanceSlice(speech, offsets, CONCORDANCE_CONTEXT_CHARS);
       return {
         sessionId: session.id,
@@ -518,6 +563,7 @@ export function makeConcordance(data: ArchiveData) {
         inferredAge: session.inferredAge,
         passageNumber,
         speaker: passage.speaker?.trim() || null,
+        ...(childScope ? { childScope } : {}),
         start: typeof passage.start === 'number' && Number.isFinite(passage.start) && passage.start >= 0 ? passage.start : null,
         leftContext: slice.leftContext,
         match: slice.match,
@@ -532,6 +578,7 @@ export function makeConcordance(data: ArchiveData) {
       page,
       pages,
       pageSize,
+      ...(scopeCounts ? { scopeCounts } : {}),
     };
   };
 }

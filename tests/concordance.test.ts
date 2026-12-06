@@ -567,3 +567,55 @@ test('makeConcordance searches default transcripts only by default and adds non-
   assert.equal(concordance({ query: 'balcony', widened: true }).total, 0);
   assert.equal(concordance({ query: 'wooden track', widened: true }).total, 0);
 });
+
+test('concordance opt-in AI-attributed child speech keeps off-by-default identical, excludes non-Child AI labels, and separates counts', async () => {
+  const rawFixture = JSON.parse(await readFile(path.resolve('tests/fixtures/archive.json'), 'utf8')) as unknown;
+  const fixtureData = parseStoredArchiveData(rawFixture);
+  const concordance = makeConcordance(fixtureData);
+
+  // Off-by-default invariance: speaker=child matches only archived CHI, with no scopeCounts.
+  const offDefault = concordance({ query: 'I', speaker: 'child' });
+  const explicitOff = concordance({ query: 'I', speaker: 'child', aiChild: false });
+  assert.deepEqual(explicitOff, offDefault);
+  assert.equal('scopeCounts' in offDefault, false);
+  assert.deepEqual(offDefault.rows.map(r => `${r.sessionSlug}#p${r.passageNumber}`), ['010815#p5']);
+
+  // Opt-in ON includes Child · AI label in AI transcripts alongside archived CHI with separate counts.
+  const onResult = concordance({ query: 'I', speaker: 'child', aiChild: true });
+  assert.deepEqual(
+    onResult.rows.map(r => `${r.sessionSlug}:${r.transcriptId}#p${r.passageNumber}:${r.childScope}`),
+    [
+      '010514-kite:v2-primary#p4:ai',
+      '010815:archived-research#p5:source',
+      '020912-pinwheel:v2-primary#p1:ai',
+    ],
+  );
+  assert.deepEqual(onResult.scopeCounts, {
+    sourceChildPassages: 1,
+    sourceChildSessions: 1,
+    aiChildPassages: 2,
+    aiChildSessions: 2,
+  });
+
+  // Strictly excludes Father · AI label ("me" in 010922#p2) and Other speaker · AI label ("?" in 010514-kite#p5 & 010922#p3).
+  const widenedMe = concordance({ query: 'me', speaker: 'child', aiChild: true, widened: true });
+  assert.equal(widenedMe.total, 0);
+  assert.deepEqual(widenedMe.scopeCounts, {
+    sourceChildPassages: 0,
+    sourceChildSessions: 0,
+    aiChildPassages: 0,
+    aiChildSessions: 0,
+  });
+
+  const widenedQuestion = concordance({ query: 'robin', marker: 'question', speaker: 'child', aiChild: true, widened: true });
+  assert.equal(widenedQuestion.total, 0);
+
+  // parseConcordanceBody rejects non-boolean aiChild values.
+  assert.deepEqual(parseConcordanceBody({ query: 'I', speaker: 'child', aiChild: true }), {
+    ok: true,
+    request: { query: 'I', speaker: 'child', aiChild: true },
+  });
+  for (const bad of ['true', 1, null, {}]) {
+    assert.equal(parseConcordanceBody({ query: 'I', speaker: 'child', aiChild: bad }).ok, false);
+  }
+});

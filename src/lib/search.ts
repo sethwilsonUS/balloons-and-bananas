@@ -5,7 +5,9 @@ import { isSearchSort, SEARCH_SORTS, shortOverview } from './results-view';
 import { getDefaultTranscript, getOrderedSessionTranscripts } from './sessions';
 import type {
   ArchiveData,
+  LinguisticChildScope,
   LinguisticEvidence,
+  LinguisticScopeCounts,
   Passage,
   SearchPageSize,
   SearchRequest,
@@ -363,14 +365,20 @@ export function makeSearch(data: ArchiveData) {
     const terms = tokenizeQueryTerms(query);
     const ageMin = isValidAgeMonths(request.ageMin) ? request.ageMin : undefined;
     const ageMax = isValidAgeMonths(request.ageMax) ? request.ageMax : undefined;
-    const linguisticBySession = request.marker
-      ? widenedLinguisticSearch(request.marker, request.speaker ?? 'child')
+    const speaker = request.speaker ?? 'child';
+    const includeAiChild = Boolean(request.marker) && speaker === 'child' && Boolean(request.aiChild);
+    const sourceLinguisticBySession = request.marker
+      ? widenedLinguisticSearch(request.marker, speaker)
+      : undefined;
+    const aiLinguisticBySession = includeAiChild && request.marker
+      ? widenedLinguisticSearch(request.marker, 'aiChild')
       : undefined;
 
     interface CandidateTranscript {
       transcript: SessionTranscript;
       hit?: MiniSearchResult;
       evidence?: LinguisticEvidence;
+      childScope?: LinguisticChildScope;
     }
     interface SessionBucket {
       session: Session;
@@ -408,24 +416,42 @@ export function makeSearch(data: ArchiveData) {
       bestScore: number;
       candidates: CandidateTranscript[];
     }> = [];
+    const scopeCounts: LinguisticScopeCounts | undefined = includeAiChild
+      ? { sourceChildPassages: 0, sourceChildSessions: 0, aiChildPassages: 0, aiChildSessions: 0 }
+      : undefined;
 
     for (const bucket of buckets.values()) {
       const { session } = bucket;
       if (request.topic && !session.topics.includes(request.topic)) continue;
       if ((ageMin !== undefined || ageMax !== undefined) && !sessionMatchesAgeRange(session, ageMin, ageMax)) continue;
 
-      const sessionEvidence = linguisticBySession?.get(session.id);
-      if (linguisticBySession && !sessionEvidence) continue;
+      const sessionSourceEvidence = sourceLinguisticBySession?.get(session.id);
+      const sessionAiEvidence = aiLinguisticBySession?.get(session.id);
+      if (sourceLinguisticBySession && !sessionSourceEvidence && !sessionAiEvidence) continue;
 
       const ordered = resolveSessionTranscripts(session);
       const candidates: CandidateTranscript[] = [];
       let bestScore = 0;
+      let sessionHasSourceChild = false;
+      let sessionHasAiChild = false;
       for (const transcript of ordered) {
         const hit = bucket.hitsByTranscriptId.get(transcript.id);
         if (query && !hit) continue;
         if (request.origin && transcript.transcriptOrigin !== request.origin) continue;
-        const evidence = sessionEvidence?.get(transcript.id);
-        if (linguisticBySession && !evidence) continue;
+        const sourceEvidence = sessionSourceEvidence?.get(transcript.id);
+        const aiEvidence = sessionAiEvidence?.get(transcript.id);
+        const evidence = sourceEvidence ?? aiEvidence;
+        if (sourceLinguisticBySession && !evidence) continue;
+        const childScope: LinguisticChildScope | undefined = includeAiChild
+          ? (sourceEvidence ? 'source' : aiEvidence ? 'ai' : undefined)
+          : undefined;
+        if (scopeCounts && sourceEvidence) {
+          scopeCounts.sourceChildPassages += sourceEvidence.count;
+          sessionHasSourceChild = true;
+        } else if (scopeCounts && aiEvidence) {
+          scopeCounts.aiChildPassages += aiEvidence.count;
+          sessionHasAiChild = true;
+        }
         if (hit && hit.score > bestScore) {
           bestScore = hit.score;
         }
@@ -433,9 +459,14 @@ export function makeSearch(data: ArchiveData) {
           transcript,
           hit,
           evidence,
+          childScope,
         });
       }
       if (candidates.length === 0) continue;
+      if (scopeCounts) {
+        if (sessionHasSourceChild) scopeCounts.sourceChildSessions += 1;
+        if (sessionHasAiChild) scopeCounts.aiChildSessions += 1;
+      }
       qualified.push({ session, bestScore, candidates });
     }
 
@@ -465,6 +496,7 @@ export function makeSearch(data: ArchiveData) {
               sourceName: candidate.transcript.sourceName,
               excerpt: '',
               linguisticEvidence: candidate.evidence,
+              ...(candidate.childScope ? { linguisticChildScope: candidate.childScope } : {}),
             });
           }
         } else if (
@@ -502,6 +534,7 @@ export function makeSearch(data: ArchiveData) {
                 matchedTranscriptGeneration: primaryEvidence.generation,
                 matchedTranscriptRole: primaryEvidence.role,
                 linguisticEvidence: primaryEvidence.linguisticEvidence,
+                ...(primaryEvidence.linguisticChildScope ? { linguisticChildScope: primaryEvidence.linguisticChildScope } : {}),
               }
             : {}),
           ...(transcriptHits.length > 0 ? { transcriptHits } : {}),
@@ -519,7 +552,7 @@ export function makeSearch(data: ArchiveData) {
 
       const transcriptHits: TranscriptSearchHit[] = [];
       for (const candidate of candidates) {
-        const { transcript, hit, evidence } = candidate;
+        const { transcript, hit, evidence, childScope } = candidate;
         const sourceMatched = transcriptSourceMatchesQuery(transcript.sourceName, terms, foldedGuideOnlyText, hit);
 
         // Surface a transcript hit only when that transcript covers EVERY query term itself
@@ -540,6 +573,7 @@ export function makeSearch(data: ArchiveData) {
             excerpt: match.excerpt,
             ...(match.matchedPassage !== undefined ? { matchedPassage: match.matchedPassage } : {}),
             ...(evidence ? { linguisticEvidence: evidence } : {}),
+            ...(childScope ? { linguisticChildScope: childScope } : {}),
           });
         } else if (sourceMatched || evidence) {
           transcriptHits.push({
@@ -550,6 +584,7 @@ export function makeSearch(data: ArchiveData) {
             sourceName: transcript.sourceName,
             excerpt: '',
             ...(evidence ? { linguisticEvidence: evidence } : {}),
+            ...(childScope ? { linguisticChildScope: childScope } : {}),
           });
         }
       }
@@ -567,6 +602,7 @@ export function makeSearch(data: ArchiveData) {
                 matchedTranscriptGeneration: primaryEvidence.generation,
                 matchedTranscriptRole: primaryEvidence.role,
                 linguisticEvidence: primaryEvidence.linguisticEvidence,
+                ...(primaryEvidence.linguisticChildScope ? { linguisticChildScope: primaryEvidence.linguisticChildScope } : {}),
               }
             : {}),
           ...(transcriptHits.length > 0 ? { transcriptHits } : {}),
@@ -588,11 +624,19 @@ export function makeSearch(data: ArchiveData) {
             }
           : {}),
         ...(primaryHit.linguisticEvidence ? { linguisticEvidence: primaryHit.linguisticEvidence } : {}),
+        ...(primaryHit.linguisticChildScope ? { linguisticChildScope: primaryHit.linguisticChildScope } : {}),
         ...(transcriptHits.length > 0 ? { transcriptHits } : {}),
       };
     });
 
-    return { total: qualified.length, page, pages, pageSize, results };
+    return {
+      total: qualified.length,
+      page,
+      pages,
+      pageSize,
+      results,
+      ...(scopeCounts ? { linguisticScopeCounts: scopeCounts } : {}),
+    };
   }
 
   return function search(request: SearchRequest): SearchResponse {
@@ -614,8 +658,29 @@ export function makeSearch(data: ArchiveData) {
     if (ageMin !== undefined || ageMax !== undefined) {
       sessions = sessions.filter(session => sessionMatchesAgeRange(session, ageMin, ageMax));
     }
-    const linguisticMatches = request.marker ? linguisticSearch(request.marker, request.speaker ?? 'child') : undefined;
-    if (linguisticMatches) sessions = sessions.filter(session => linguisticMatches.has(session.id));
+    const speaker = request.speaker ?? 'child';
+    const includeAiChild = Boolean(request.marker) && speaker === 'child' && Boolean(request.aiChild);
+    const linguisticMatches = request.marker ? linguisticSearch(request.marker, speaker) : undefined;
+    const aiLinguisticMatches = includeAiChild && request.marker ? linguisticSearch(request.marker, 'aiChild') : undefined;
+    if (linguisticMatches) {
+      sessions = sessions.filter(session => linguisticMatches.has(session.id) || Boolean(aiLinguisticMatches?.has(session.id)));
+    }
+    const scopeCounts: LinguisticScopeCounts | undefined = includeAiChild
+      ? { sourceChildPassages: 0, sourceChildSessions: 0, aiChildPassages: 0, aiChildSessions: 0 }
+      : undefined;
+    if (scopeCounts) {
+      for (const session of sessions) {
+        const sourceEv = linguisticMatches?.get(session.id);
+        const aiEv = aiLinguisticMatches?.get(session.id);
+        if (sourceEv) {
+          scopeCounts.sourceChildSessions += 1;
+          scopeCounts.sourceChildPassages += sourceEv.count;
+        } else if (aiEv) {
+          scopeCounts.aiChildSessions += 1;
+          scopeCounts.aiChildPassages += aiEv.count;
+        }
+      }
+    }
     const sort: SearchSort = request.sort ?? (query ? 'relevance' : 'age-asc');
     if (sort !== 'relevance' || !query) {
       const direction = sort === 'age-desc' ? 'desc' : 'asc';
@@ -628,10 +693,21 @@ export function makeSearch(data: ArchiveData) {
       page,
       pages,
       pageSize,
+      ...(scopeCounts ? { linguisticScopeCounts: scopeCounts } : {}),
       results: sessions.slice((page - 1) * pageSize, page * pageSize).map(session => {
         const defaultTx = resolveDefaultTranscript(session);
-        const evidence = linguisticMatches?.get(session.id);
-        const linguistic = evidence ? { linguisticEvidence: evidence } : {};
+        const sourceEv = linguisticMatches?.get(session.id);
+        const aiEv = aiLinguisticMatches?.get(session.id);
+        const evidence = sourceEv ?? aiEv;
+        const childScope: LinguisticChildScope | undefined = includeAiChild && evidence
+          ? (sourceEv ? 'source' : 'ai')
+          : undefined;
+        const linguistic = evidence
+          ? {
+              linguisticEvidence: evidence,
+              ...(childScope ? { linguisticChildScope: childScope } : {}),
+            }
+          : {};
         const defaultTranscriptMeta = {
           matchedTranscriptId: defaultTx.id,
           matchedTranscriptOrigin: defaultTx.transcriptOrigin,

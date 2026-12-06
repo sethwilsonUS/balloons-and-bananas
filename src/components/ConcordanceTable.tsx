@@ -14,10 +14,18 @@ const concordanceOriginLabels: Record<TranscriptOrigin, string> = {
 };
 
 function formatConcordanceCaption(concordance: ConcordanceResponse, widened: boolean): string {
-  const { total, sessionCount, page, pages, pageSize } = concordance;
+  const { total, sessionCount, page, pages, pageSize, scopeCounts } = concordance;
+  const scopeNote = widened ? ', including all transcripts' : '';
+  if (scopeCounts) {
+    const sourcePassages = `${scopeCounts.sourceChildPassages.toLocaleString()} matching ${scopeCounts.sourceChildPassages === 1 ? 'passage' : 'passages'} across ${scopeCounts.sourceChildSessions.toLocaleString()} ${scopeCounts.sourceChildSessions === 1 ? 'session' : 'sessions'}`;
+    const aiPassages = `${scopeCounts.aiChildPassages.toLocaleString()} matching ${scopeCounts.aiChildPassages === 1 ? 'passage' : 'passages'} across ${scopeCounts.aiChildSessions.toLocaleString()} ${scopeCounts.aiChildSessions === 1 ? 'session' : 'sessions'}`;
+    const pagePart = pages > 1
+      ? ` (rows ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)}, page ${page} of ${pages})`
+      : '';
+    return `Concordance of exact transcript matches${scopeNote}${pagePart}: Source child speech ${sourcePassages}; AI-attributed child speech ${aiPassages}, ordered by child age (youngest first).`;
+  }
   const passageWord = total === 1 ? 'passage' : 'passages';
   const sessionWord = sessionCount === 1 ? 'session' : 'sessions';
-  const scopeNote = widened ? ', including all transcripts' : '';
   if (pages > 1) {
     const first = (page - 1) * pageSize + 1;
     const last = Math.min(page * pageSize, total);

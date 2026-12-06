@@ -1,26 +1,36 @@
 import { Check } from 'lucide-react';
 import { isLinguisticSpeaker, linguisticMarkers, type LinguisticMarkerId, type LinguisticSpeaker } from '../lib/linguistic-markers';
+import { AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING, AI_CHILD_SPEECH_NORMALIZATION_WARNING } from '../lib/v2-disclosures';
 
 export default function LinguisticFilters({
   marker,
   speaker,
+  aiChild,
   open,
   onMarker,
   onSpeaker,
+  onAiChild,
   onOpen,
   externalSpeakerControl = false,
 }: {
   marker: LinguisticMarkerId | '';
   speaker: LinguisticSpeaker;
+  aiChild: boolean;
   open: boolean;
   onMarker: (value: LinguisticMarkerId | '') => void;
   onSpeaker: (value: LinguisticSpeaker) => void;
+  onAiChild: (value: boolean) => void;
   onOpen: (value: boolean) => void;
   externalSpeakerControl?: boolean;
 }) {
   const selected = linguisticMarkers.find(item => item.id === marker);
+  const summarySpeaker = speaker === 'any'
+    ? 'Any speaker'
+    : aiChild
+      ? 'Source child speech + AI-attributed child speech'
+      : 'Seth (CHI)';
   return <details className="linguistic-filters" open={open} onToggle={event => onOpen(event.currentTarget.open)}>
-    <summary>Linguistics <span className="small muted">{selected ? `· ${selected.label} · ${speaker === 'child' ? 'Seth (CHI)' : 'Any speaker'}` : '· optional filters'}</span></summary>
+    <summary>Linguistics <span className="small muted">{selected ? `· ${selected.label} · ${summarySpeaker}` : (aiChild && speaker === 'child' ? '· optional filters · AI-attributed child speech' : '· optional filters')}</span></summary>
     <div className="linguistic-filter-content">
       <p className="small muted">Discovery aids for transcript notation and word forms (not developmental scores); select a marker again to clear it.</p>
       {(['chat', 'text'] as const).map(kind => <fieldset className="linguistic-marker-group" key={kind}>
@@ -44,6 +54,25 @@ export default function LinguisticFilters({
           <p id="linguistic-speaker-help" className="small muted">Applies only while a marker is selected; “Seth (CHI) only” uses explicit CHI labels and never infers speakers in AI drafts.</p>
         </>
       )}
+      <div className="ai-child-speech-control">
+        <label className="ai-child-speech-label" htmlFor="linguistic-ai-child">
+          <input
+            id="linguistic-ai-child"
+            name="aiChild"
+            type="checkbox"
+            checked={aiChild}
+            disabled={speaker !== 'child'}
+            aria-describedby="linguistic-ai-child-help"
+            onChange={event => onAiChild(event.target.checked)}
+          />
+          <span>Include AI-attributed child speech</span>
+        </label>
+        <p id="linguistic-ai-child-help" className="small muted ai-child-speech-note">
+          {speaker === 'any'
+            ? 'Available in Source child speech (CHI) scope; “Any speaker / unidentified” already includes all speakers.'
+            : `Off by default. Explores passages carrying the AI speaker label Child (Child · AI label) while keeping Source child speech counts separate—never summed, and excluding Unknown speaker, Other speaker, and Father. ${AI_CHILD_SPEECH_NORMALIZATION_WARNING} ${AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING}`}
+        </p>
+      </div>
       <p className="small muted">Counts vary by transcript origin and are not directly comparable; check source transcripts and recordings (<a href="https://talkbank.org/0info/manuals/CHAT.html" target="_blank" rel="noreferrer">CHAT notation manual, opens in a new tab</a>).</p>
     </div>
   </details>;

@@ -7,7 +7,9 @@ import type {
   ConcordanceRequest,
   ConcordanceResponse,
   ConcordanceRow,
+  LinguisticChildScope,
   LinguisticEvidence,
+  LinguisticScopeCounts,
   Recording,
   SearchPageSize,
   SearchRequest,
@@ -30,6 +32,7 @@ export interface SearchUrlState {
   origin: TranscriptOrigin | '';
   marker: LinguisticMarkerId | '';
   speaker: LinguisticSpeaker;
+  aiChild: boolean;
   ageMin: number | undefined;
   ageMax: number | undefined;
   sort: SearchSort;
@@ -174,12 +177,16 @@ export function parseSearchUrlParams(
   const rawWidened = readParam(params, 'widened')?.trim().toLowerCase() ?? '';
   const widened = rawWidened === '1' || rawWidened === 'true';
 
+  const rawAiChild = readParam(params, 'aiChild')?.trim().toLowerCase() ?? '';
+  const aiChild = speaker === 'child' && (rawAiChild === '1' || rawAiChild === 'true');
+
   return {
     query,
     topic,
     origin,
     marker,
     speaker,
+    aiChild,
     ageMin,
     ageMax,
     sort,
@@ -248,6 +255,10 @@ export function serializeSearchUrlParams(
     params.set('widened', '1');
   }
 
+  if (state.aiChild && state.speaker === 'child') {
+    params.set('aiChild', '1');
+  }
+
   return params;
 }
 
@@ -261,7 +272,7 @@ export function buildSearchHref(
 
 export function hasActiveSearchFilters(
   state: Pick<SearchUrlState, 'query' | 'topic' | 'origin' | 'marker' | 'ageMin' | 'ageMax'>
-    & Partial<Pick<SearchUrlState, 'view' | 'speaker' | 'widened'>>,
+    & Partial<Pick<SearchUrlState, 'view' | 'speaker' | 'widened' | 'aiChild'>>,
 ): boolean {
   return Boolean(
     state.query.trim()
@@ -269,6 +280,7 @@ export function hasActiveSearchFilters(
     || state.origin
     || state.marker
     || (state.view === 'concordance' && state.speaker === 'child')
+    || (state.aiChild && (state.speaker ?? 'child') === 'child')
     || state.ageMin !== undefined
     || state.ageMax !== undefined
     || state.widened,
@@ -290,6 +302,7 @@ export function searchRequestFromUrlState(state: SearchUrlState): SearchRequest 
   if (isValidAgeMonths(state.ageMin)) request.ageMin = state.ageMin;
   if (isValidAgeMonths(state.ageMax)) request.ageMax = state.ageMax;
   if (state.widened) request.widened = true;
+  if (state.aiChild && state.speaker === 'child') request.aiChild = true;
   return request;
 }
 
@@ -306,6 +319,7 @@ export function concordanceRequestFromUrlState(state: SearchUrlState): Concordan
   if (isValidAgeMonths(state.ageMin)) request.ageMin = state.ageMin;
   if (isValidAgeMonths(state.ageMax)) request.ageMax = state.ageMax;
   if (state.widened) request.widened = true;
+  if (state.aiChild && state.speaker === 'child') request.aiChild = true;
   return request;
 }
 
@@ -453,6 +467,39 @@ function parseLinguisticEvidence(raw: unknown): LinguisticEvidence | null {
   };
 }
 
+function isLinguisticChildScope(value: unknown): value is LinguisticChildScope {
+  return value === 'source' || value === 'ai';
+}
+
+function isNonNegativeSafeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function parseLinguisticScopeCounts(raw: unknown): LinguisticScopeCounts | null {
+  if (!isRecord(raw)) return null;
+  const { sourceChildPassages, sourceChildSessions, aiChildPassages, aiChildSessions } = raw;
+  if (
+    !isNonNegativeSafeInt(sourceChildPassages)
+    || !isNonNegativeSafeInt(sourceChildSessions)
+    || !isNonNegativeSafeInt(aiChildPassages)
+    || !isNonNegativeSafeInt(aiChildSessions)
+  ) {
+    return null;
+  }
+  if (sourceChildSessions > sourceChildPassages || (sourceChildPassages > 0 && sourceChildSessions === 0)) {
+    return null;
+  }
+  if (aiChildSessions > aiChildPassages || (aiChildPassages > 0 && aiChildSessions === 0)) {
+    return null;
+  }
+  return {
+    sourceChildPassages,
+    sourceChildSessions,
+    aiChildPassages,
+    aiChildSessions,
+  };
+}
+
 function parseTranscriptSearchHit(raw: unknown): TranscriptSearchHit | null {
   if (!isRecord(raw)) return null;
   if (
@@ -484,6 +531,11 @@ function parseTranscriptSearchHit(raw: unknown): TranscriptSearchHit | null {
     if (!parsedEvidence) return null;
     linguisticEvidence = parsedEvidence;
   }
+  let linguisticChildScope: LinguisticChildScope | undefined;
+  if (raw.linguisticChildScope !== undefined) {
+    if (!isLinguisticChildScope(raw.linguisticChildScope) || !linguisticEvidence) return null;
+    linguisticChildScope = raw.linguisticChildScope;
+  }
   return {
     transcriptId: raw.transcriptId.trim(),
     transcriptOrigin: raw.transcriptOrigin,
@@ -493,6 +545,7 @@ function parseTranscriptSearchHit(raw: unknown): TranscriptSearchHit | null {
     excerpt: raw.excerpt,
     ...(raw.matchedPassage !== undefined ? { matchedPassage: raw.matchedPassage } : {}),
     ...(linguisticEvidence !== undefined ? { linguisticEvidence } : {}),
+    ...(linguisticChildScope !== undefined ? { linguisticChildScope } : {}),
   };
 }
 
@@ -555,6 +608,11 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
     if (!parsedEvidence) return null;
     linguisticEvidence = parsedEvidence;
   }
+  let linguisticChildScope: LinguisticChildScope | undefined;
+  if (raw.linguisticChildScope !== undefined) {
+    if (!isLinguisticChildScope(raw.linguisticChildScope) || !linguisticEvidence) return null;
+    linguisticChildScope = raw.linguisticChildScope;
+  }
   if ((raw.matchedPassage !== undefined || linguisticEvidence !== undefined) && !matchedTranscriptId) {
     return null;
   }
@@ -569,6 +627,7 @@ function parseSearchResultItem(raw: unknown): SearchResult | null {
     ...(matchedTranscriptRole !== undefined ? { matchedTranscriptRole } : {}),
     ...(transcriptHits !== undefined ? { transcriptHits } : {}),
     ...(linguisticEvidence !== undefined ? { linguisticEvidence } : {}),
+    ...(linguisticChildScope !== undefined ? { linguisticChildScope } : {}),
   };
 }
 
@@ -587,6 +646,14 @@ export function parseSearchResponse(raw: unknown): SearchResponse | null {
   ) {
     return null;
   }
+  let linguisticScopeCounts: LinguisticScopeCounts | undefined;
+  if (raw.linguisticScopeCounts !== undefined) {
+    const parsedCounts = parseLinguisticScopeCounts(raw.linguisticScopeCounts);
+    if (!parsedCounts || parsedCounts.sourceChildSessions > raw.total || parsedCounts.aiChildSessions > raw.total) {
+      return null;
+    }
+    linguisticScopeCounts = parsedCounts;
+  }
   const results: SearchResult[] = [];
   for (const item of raw.results) {
     const parsed = parseSearchResultItem(item);
@@ -600,6 +667,7 @@ export function parseSearchResponse(raw: unknown): SearchResponse | null {
     pages: raw.pages,
     pageSize,
     results,
+    ...(linguisticScopeCounts !== undefined ? { linguisticScopeCounts } : {}),
   };
 }
 
@@ -648,6 +716,10 @@ function parseConcordanceRow(raw: unknown): ConcordanceRow | null {
   if (raw.transcriptRole !== undefined) {
     row.transcriptRole = raw.transcriptRole;
   }
+  if (raw.childScope !== undefined) {
+    if (!isLinguisticChildScope(raw.childScope)) return null;
+    row.childScope = raw.childScope;
+  }
   return row;
 }
 
@@ -671,6 +743,19 @@ export function parseConcordanceResponse(raw: unknown): ConcordanceResponse | nu
   ) {
     return null;
   }
+  let scopeCounts: LinguisticScopeCounts | undefined;
+  if (raw.scopeCounts !== undefined) {
+    const parsedCounts = parseLinguisticScopeCounts(raw.scopeCounts);
+    if (
+      !parsedCounts
+      || parsedCounts.sourceChildPassages + parsedCounts.aiChildPassages !== raw.total
+      || parsedCounts.sourceChildSessions > raw.sessionCount
+      || parsedCounts.aiChildSessions > raw.sessionCount
+    ) {
+      return null;
+    }
+    scopeCounts = parsedCounts;
+  }
   const expectedRowCount = raw.total === 0
     ? 0
     : raw.page < raw.pages
@@ -692,5 +777,6 @@ export function parseConcordanceResponse(raw: unknown): ConcordanceResponse | nu
     page: raw.page,
     pages: raw.pages,
     pageSize: raw.pageSize,
+    ...(scopeCounts !== undefined ? { scopeCounts } : {}),
   };
 }

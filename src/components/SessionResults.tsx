@@ -4,9 +4,21 @@ import { linguisticMarkers, type LinguisticSpeaker } from '../lib/linguistic-mar
 import { shortOverview, visibleExcerpt, type SessionView } from '../lib/results-view';
 import { buildSessionHrefFromSearch } from '../lib/search-params';
 import { formatTranscriptAttribution, formatTranscriptOriginBadge } from '../lib/sessions';
-import { isAiSpeakerAbstention, isAiSpeakerDisplayLabel } from '../lib/v2-disclosures';
+import {
+  AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING,
+  AI_CHILD_SPEECH_NORMALIZATION_WARNING,
+  isAiSpeakerAbstention,
+  isAiSpeakerDisplayLabel,
+} from '../lib/v2-disclosures';
 import { getSessionAudioStatus } from '../lib/sessions-browse';
-import type { LinguisticEvidence, SearchResult, TranscriptOrigin, TranscriptRole, TranscriptSearchHit } from '../lib/types';
+import type {
+  LinguisticChildScope,
+  LinguisticEvidence,
+  SearchResult,
+  TranscriptOrigin,
+  TranscriptRole,
+  TranscriptSearchHit,
+} from '../lib/types';
 import { timeLabel } from './api';
 import CatalogRecord from './CatalogRecord';
 import { TopicLabels } from './TopicThemes';
@@ -68,7 +80,9 @@ function MatchingPassages({
   transcriptGeneration,
   transcriptRole,
   evidence,
+  childScope,
   speaker,
+  aiChild = false,
   view,
   returnTo,
   onBeforeSessionNavigate,
@@ -81,7 +95,9 @@ function MatchingPassages({
   transcriptGeneration?: string | null;
   transcriptRole?: TranscriptRole;
   evidence?: LinguisticEvidence;
+  childScope?: LinguisticChildScope;
   speaker: LinguisticSpeaker;
+  aiChild?: boolean;
   view: SessionView;
   returnTo?: string;
   onBeforeSessionNavigate?: () => void;
@@ -94,6 +110,22 @@ function MatchingPassages({
     generation: transcriptGeneration,
     role: transcriptRole,
   });
+  const exampleAttribution = transcriptId
+    ? formatTranscriptAttribution({
+        transcriptId,
+        generation: transcriptGeneration,
+        role: transcriptRole,
+      })
+    : null;
+  const isAiChildScope = childScope === 'ai' || (aiChild && speaker === 'child' && transcriptOrigin !== 'archived_research');
+  const isSourceChildScope = childScope === 'source' || (aiChild && speaker === 'child' && transcriptOrigin === 'archived_research');
+  const scopeLabel = isAiChildScope
+    ? 'AI-attributed child speech (Child · AI label)'
+    : isSourceChildScope
+      ? 'Source child speech (CHI)'
+      : speaker === 'child'
+        ? 'Seth (CHI) only'
+        : 'Any speaker / unidentified';
   return (
     <div className="linguistic-evidence">
       <p className="linguistic-evidence-heading">
@@ -101,10 +133,15 @@ function MatchingPassages({
         <span>{evidence.count.toLocaleString()} matching {evidence.count === 1 ? 'passage' : 'passages'}</span>
       </p>
       <p className="small muted linguistic-evidence-kind">
-        {definition?.kind === 'chat' ? 'Source CHAT notation' : 'Automatic text-pattern matches'} · {speaker === 'child' ? 'Seth (CHI) only' : 'Any speaker / unidentified'}
+        {definition?.kind === 'chat' ? 'Source CHAT notation' : 'Automatic text-pattern matches'} · {scopeLabel}
         {transcriptTag ? ` · ${transcriptTag}` : ''}
         {evidence.count > evidence.examples.length ? ` · showing ${evidence.examples.length} examples` : ''}
       </p>
+      {isAiChildScope && (
+        <p className="small muted ai-child-card-warnings" role="note">
+          {AI_CHILD_SPEECH_NORMALIZATION_WARNING} {AI_CHILD_SPEECH_MODEL_BOUNDARY_WARNING}
+        </p>
+      )}
       <ol className="linguistic-examples">
         {evidence.examples.map(example => {
           const passageNumber = example.passageIndex + 1;
@@ -131,6 +168,7 @@ function MatchingPassages({
                 ) : (
                   ' · Speaker unidentified'
                 )}
+                {isAiChildScope && exampleAttribution ? ` · ${exampleAttribution}` : ''}
                 {typeof example.start === 'number' && Number.isFinite(example.start) && example.start >= 0 ? ` · ${timeLabel(example.start)}` : ''}
               </p>
               <blockquote><p>{example.text}</p></blockquote>
@@ -177,6 +215,7 @@ function GroupedTranscriptHits({
   sessionTitle,
   hits,
   speaker,
+  aiChild = false,
   view,
   returnTo,
   onBeforeSessionNavigate,
@@ -186,6 +225,7 @@ function GroupedTranscriptHits({
   sessionTitle: string;
   hits: TranscriptSearchHit[];
   speaker: LinguisticSpeaker;
+  aiChild?: boolean;
   view: SessionView;
   returnTo?: string;
   onBeforeSessionNavigate?: () => void;
@@ -233,7 +273,9 @@ function GroupedTranscriptHits({
                 transcriptGeneration={hit.generation}
                 transcriptRole={hit.role}
                 evidence={hit.linguisticEvidence}
+                childScope={hit.linguisticChildScope}
                 speaker={speaker}
+                aiChild={aiChild}
                 view={view}
                 returnTo={returnTo}
                 onBeforeSessionNavigate={onBeforeSessionNavigate}
@@ -268,6 +310,7 @@ export default function SessionResults({
   view,
   firstIndex,
   speaker,
+  aiChild = false,
   returnTo,
   onBeforeSessionNavigate,
 }: {
@@ -275,6 +318,7 @@ export default function SessionResults({
   view: SessionView;
   firstIndex: number;
   speaker: LinguisticSpeaker;
+  aiChild?: boolean;
   returnTo?: string;
   onBeforeSessionNavigate?: () => void;
 }) {
@@ -289,6 +333,7 @@ export default function SessionResults({
       matchedTranscriptRole,
       transcriptHits,
       linguisticEvidence,
+      linguisticChildScope,
     } = result;
     const excerpt = visibleExcerpt(result, view);
     const hasGroupedHits = Boolean(transcriptHits && transcriptHits.length > 0);
@@ -320,6 +365,7 @@ export default function SessionResults({
             sessionTitle={session.title}
             hits={transcriptHits}
             speaker={speaker}
+            aiChild={aiChild}
             view={view}
             returnTo={returnTo}
             onBeforeSessionNavigate={onBeforeSessionNavigate}
@@ -334,7 +380,9 @@ export default function SessionResults({
             transcriptGeneration={matchedTranscriptGeneration}
             transcriptRole={matchedTranscriptRole}
             evidence={linguisticEvidence}
+            childScope={linguisticChildScope}
             speaker={speaker}
+            aiChild={aiChild}
             view={view}
             returnTo={returnTo}
             onBeforeSessionNavigate={onBeforeSessionNavigate}
@@ -379,13 +427,20 @@ export default function SessionResults({
           ) : hasMatches && (
             <details
               className="compact-result-matches"
-              key={`${session.id}-${linguisticEvidence?.marker || 'text'}-${speaker}-${transcriptHits?.map(hit => hit.transcriptId).join(',') || matchedTranscriptId || 'default'}`}
+              key={`${session.id}-${linguisticEvidence?.marker || 'text'}-${speaker}-${aiChild ? 'ai' : 'src'}-${transcriptHits?.map(hit => hit.transcriptId).join(',') || matchedTranscriptId || 'default'}`}
             >
               <summary>
                 {hasGroupedHits && transcriptHits ? (
                   <>Matching transcripts <span className="small muted">· {transcriptHits.length} {transcriptHits.length === 1 ? 'transcript' : 'transcripts'}</span></>
                 ) : linguisticEvidence ? (
-                  <>Matching passages <span className="small muted">· {linguisticEvidence.count.toLocaleString()} · {markerLabel}</span></>
+                  <>
+                    {linguisticChildScope === 'ai'
+                      ? 'Matching passages (AI-attributed child speech)'
+                      : linguisticChildScope === 'source' && aiChild
+                        ? 'Matching passages (Source child speech)'
+                        : 'Matching passages'}{' '}
+                    <span className="small muted">· {linguisticEvidence.count.toLocaleString()} · {markerLabel}</span>
+                  </>
                 ) : (
                   <>Search match <span className="small muted">· {matchedIn === 'transcript' ? 'transcript' : 'guide'}</span></>
                 )}

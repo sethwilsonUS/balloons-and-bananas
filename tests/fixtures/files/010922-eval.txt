@@ -15,3 +15,4 @@ TRANSCRIPT
 [2] 00:00:03.000-00:00:07.000 | Father (AI label): count the painted horses with me.
 [3] 00:00:07.000-00:00:10.000 | Other speaker (AI label): hear the music box chime?
 [4] 00:00:10.000-00:00:12.000 | Unknown speaker: xxx copper rattle@c.
+[5] 00:00:12.000-00:00:16.000 | Child (AI label): no, I like that painted horse!
