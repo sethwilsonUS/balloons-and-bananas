@@ -23,6 +23,8 @@ export { isSearchSort, SEARCH_SORTS };
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 const collapseWhitespace = (s: string) => s.replace(/\s+/g, ' ').trim();
 const normalizeWords = (s: string) => fold(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const SPACE_OR_PUNCTUATION = /[\n\r\p{Z}\p{P}]+/u;
+const tokenizeQueryTerms = (query: string) => query.split(SPACE_OR_PUNCTUATION).map(fold).filter(Boolean);
 
 export function isSearchPageSize(value: unknown): value is SearchPageSize {
   return value === 18 || value === 36;
@@ -358,7 +360,7 @@ export function makeSearch(data: ArchiveData) {
   function searchWidened(request: SearchRequest): SearchResponse {
     const pageSize: SearchPageSize = request.pageSize === 36 ? 36 : 18;
     const query = (request.query ?? '').trim().slice(0, 300);
-    const terms = fold(query).split(/\s+/).filter(Boolean);
+    const terms = tokenizeQueryTerms(query);
     const ageMin = isValidAgeMonths(request.ageMin) ? request.ageMin : undefined;
     const ageMax = isValidAgeMonths(request.ageMax) ? request.ageMax : undefined;
     const linguisticBySession = request.marker
@@ -523,7 +525,12 @@ export function makeSearch(data: ArchiveData) {
         // Surface a transcript hit only when that transcript covers EVERY query term itself
         // (never letting guide-only words attribute a partial transcript match).
         if (transcriptCoversAllQueryTerms(transcript.passages, terms, hit)) {
-          const match = pickTranscriptMatchForPassages(transcript.passages, terms, '', hit);
+          const match = pickTranscriptMatchForPassages(
+            transcript.passages,
+            terms,
+            inGuide ? '' : foldedGuideOnlyText,
+            hit,
+          );
           transcriptHits.push({
             transcriptId: transcript.id,
             transcriptOrigin: transcript.transcriptOrigin,
@@ -596,7 +603,7 @@ export function makeSearch(data: ArchiveData) {
     // The route rejects invalid sizes and ages. Keep direct callers bounded as well.
     const pageSize: SearchPageSize = request.pageSize === 36 ? 36 : 18;
     const query = (request.query ?? '').trim().slice(0, 300);
-    const terms = fold(query).split(/\s+/).filter(Boolean);
+    const terms = tokenizeQueryTerms(query);
     const rawHits = query ? defaultIndex.search(query) : [];
     const hitById = new Map(rawHits.map(r => [String(r.id), r]));
     let sessions = query ? rawHits.map(r => byId.get(r.id)!).filter(Boolean) : [...data.sessions];

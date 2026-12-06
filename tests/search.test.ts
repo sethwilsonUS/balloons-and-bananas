@@ -381,6 +381,15 @@ test('transcript hits report the 1-based matchedPassage for deep linking while g
   assert.ok(longHit.results[0].excerpt.includes('pier'));
   assert.ok(longHit.results[0].excerpt.includes('ferry'));
 
+  const longWidenedHit = makeSearch(longPassageData)({ query: 'paper pier ferry', widened: true });
+  assert.equal(longWidenedHit.total, 1);
+  assert.equal(longWidenedHit.results[0].matchedIn, 'transcript');
+  assert.equal(longWidenedHit.results[0].matchedPassage, 2);
+  assert.ok(longWidenedHit.results[0].excerpt.includes('pier'));
+  assert.ok(longWidenedHit.results[0].excerpt.includes('ferry'));
+  assert.ok(longWidenedHit.results[0].transcriptHits?.[0].excerpt.includes('pier'));
+  assert.ok(longWidenedHit.results[0].transcriptHits?.[0].excerpt.includes('ferry'));
+
   // Guide and browse hits never set matchedPassage.
   const guideHit = search({ query: 'harbor bells' });
   assert.equal(guideHit.results[0].matchedIn, 'guide');
@@ -453,6 +462,16 @@ test('default search covers only defaultTranscript + guides while widened search
   assert.equal(splitGuideTranscript.results[0].matchedTranscriptId, undefined);
   assert.equal(splitGuideTranscript.results[0].matchedPassage, undefined);
   assert.equal(splitGuideTranscript.results[0].transcriptHits, undefined);
+
+  // Punctuation-joined queries ("pinwheel-blades") match MiniSearch tokenization and still attribute v1#p2.
+  const punctuationWidened = fixtureSearch({ query: 'pinwheel-blades', widened: true });
+  assert.equal(punctuationWidened.total, 1);
+  assert.equal(punctuationWidened.results[0].matchedIn, 'transcript');
+  assert.equal(punctuationWidened.results[0].matchedTranscriptId, 'v1');
+  assert.equal(punctuationWidened.results[0].matchedPassage, 2);
+  assert.equal(punctuationWidened.results[0].transcriptHits?.length, 1);
+  assert.equal(punctuationWidened.results[0].transcriptHits?.[0].transcriptId, 'v1');
+  assert.equal(punctuationWidened.results[0].transcriptHits?.[0].matchedPassage, 2);
 
   // Widened origin-filter browse (without query/marker) surfaces same-origin multi-transcript hits.
   const widenedOriginBrowse = fixtureSearch({ origin: 'local_ai_draft', widened: true });
