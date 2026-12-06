@@ -746,7 +746,11 @@ class V2ContractImporterTests(unittest.TestCase):
                     'archived_transcript_path': 'transcripts/010922.cha',
                 },
             )
-            records = IMPORTER.discover_v2_records(Path(tmp), v2_dir=v2_dir)
+            records = IMPORTER.discover_v2_records(
+                Path(tmp),
+                v2_dir=v2_dir,
+                day_split={'stems': {'010922': {'split': 'locked_test', 'recording_day': '010922'}}},
+            )
             self.assertEqual(len(records), 2)
             primary = next(r for r in records if r['role'] == 'primary')
             self.assertEqual(primary['passages'][0]['speaker'], 'Child · AI label')
@@ -866,7 +870,7 @@ class V2ContractImporterTests(unittest.TestCase):
                     chat_path=chat_p, readable_path=txt_p, sidecar_path=json_p,
                 )
 
-            # day-split validation rejects non-locked_test evaluation stem
+            # day-split validation rejects non-locked_test evaluation stem AND rejects missing day_split
             e_chat, e_txt, e_json = self._write_triple(
                 v2_dir, role='evaluation', stem='010922', rel_stem='0wav/010922', inferred_age='1;09.22',
                 evaluation_exhibit={'is_evaluation_exhibit': True, 'never_default': True, 'locked_test_day': '010922', 'archived_transcript_path': 'transcripts/010922.cha'},
@@ -875,8 +879,75 @@ class V2ContractImporterTests(unittest.TestCase):
                 IMPORTER.ingest_v2_triple(
                     role='evaluation', rel_stem='0wav/010922', v2_rel_prefix='transcripts-v2',
                     chat_path=e_chat, readable_path=e_txt, sidecar_path=e_json,
+                    day_split=None,
+                )
+            with self.assertRaises(SystemExit):
+                IMPORTER.ingest_v2_triple(
+                    role='evaluation', rel_stem='0wav/010922', v2_rel_prefix='transcripts-v2',
+                    chat_path=e_chat, readable_path=e_txt, sidecar_path=e_json,
                     day_split={'stems': {'010922': {'split': 'train', 'recording_day': '010922'}}},
                 )
+
+            # Outside-range raw sidecar with forbidden accuracy must fail even if external_metrics overrides accuracy=None
+            o_chat, o_txt, o_json = self._write_triple(
+                v2_dir,
+                role='primary',
+                stem='020912',
+                rel_stem='0wav/020912',
+                inferred_age='2;09.12',
+                inside_range=False,
+                model_kind='base',
+                base_caveat='Base model cannot emit xxx.',
+                accuracy={
+                    'source_split': 'locked_test',
+                    'wer': {'estimate': 0.2, 'ci_95': [0.1, 0.3]},
+                    'cer': {'estimate': 0.1, 'ci_95': [0.05, 0.15]},
+                    'speaker_precision': {'Child': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}, 'Father': {'estimate': 0.9, 'ci_95': [0.85, 0.95]}},
+                    'utterance_timing_f1': {'estimate': 0.8, 'ci_95': [0.75, 0.85], 'tolerance_ms': 500},
+                },
+            )
+            with self.assertRaises(SystemExit):
+                IMPORTER.ingest_v2_triple(
+                    role='primary', rel_stem='0wav/020912', v2_rel_prefix='transcripts-v2',
+                    chat_path=o_chat, readable_path=o_txt, sidecar_path=o_json,
+                    external_metrics={'accuracy': None},
+                )
+
+            # Inside-range external_metrics updates sanitized_sidecar['per_session_metrics'] to match page disclosure
+            in_chat, in_txt, in_json = self._write_triple(
+                v2_dir, role='primary', stem='010600', rel_stem='0wav/010600', inferred_age='1;06.00', inside_range=True,
+            )
+            in_rec = IMPORTER.ingest_v2_triple(
+                role='primary', rel_stem='0wav/010600', v2_rel_prefix='transcripts-v2',
+                chat_path=in_chat, readable_path=in_txt, sidecar_path=in_json,
+                external_metrics=metrics_manifest['audio/0wav/010514.wav'],
+            )
+            self.assertEqual(in_rec['sanitized_sidecar']['per_session_metrics']['accuracy']['wer']['estimate'], 1.15)
+
+        # 4. preserved_entry_content(ignore_guide=True) ignores regenerated guide limits and moments on promoted sessions
+        prev_tb = {
+            **base,
+            'transcripts': [{**v1, 'id': 'talkbank-ai', 'transcriptOrigin': 'talkbank_ai_draft', 'generation': None, 'role': 'source'}],
+            'defaultTranscriptId': 'talkbank-ai',
+            'originalTranscriptId': 'talkbank-ai',
+            'limits': ['AI-written guide based on transcript text. Audio has not been independently listened to for this guide.'],
+        }
+        promoted_tb = {
+            **prev_tb,
+            'transcripts': [prev_tb['transcripts'][0], v2],
+            'defaultTranscriptId': 'v2-primary',
+            'moments': [{'title': 'New moment', 'description': 'Regenerated', 'start': 0.0, 'end': 2.0, 'locator': 'Source'}],
+            'limits': ['AI-written guide based on generation-v2 transcript text. Audio has not been independently listened to for this guide.'],
+        }
+        self.assertEqual(
+            IMPORTER.preserved_entry_content(prev_tb, ignore_guide=True),
+            IMPORTER.preserved_entry_content(promoted_tb, ignore_guide=True),
+        )
+        tb_entries = IMPORTER.assemble_session_entries([
+            ({'session_id': 'tb1', 'unit_id': 'u_tb', 'is_original': True}, prev_tb, prev_tb['transcripts'][0]),
+            ({'session_id': 'tb1', 'unit_id': 'u_tb/v2', 'v2_promote_eligible': True}, promoted_tb, v2),
+        ])
+        self.assertEqual(tb_entries[0]['defaultTranscriptId'], 'v2-primary')
 
 
 if __name__ == '__main__':

@@ -116,11 +116,19 @@ const legacyPlanAssetCount = nextPlanAssets.filter(a => !v2AssetIds.has(a.id)).l
 const legacyPassagesCount = data.entries.flatMap(e =>
   Array.isArray(e.transcripts) ? e.transcripts.filter(t => t.generation !== 'v2').flatMap(t => t.passages) : e.transcript,
 ).length;
+const hasPromotedV2 = data.entries.some(
+  e => Array.isArray(e.transcripts) && e.transcripts.find(t => t.id === e.defaultTranscriptId)?.generation === 'v2',
+);
+const momentsCount = data.entries.flatMap(e => e.moments).length;
 assert.equal(legacyAssetCount, 1694);
 assert.equal(legacyPlanAssetCount, 1694);
 assert.equal(data.entries.flatMap(e => e.audio).length, 605);
 assert.equal(legacyPassagesCount, 199950);
-assert.equal(data.entries.flatMap(e => e.moments).length, 2855);
+if (hasPromotedV2) {
+  assert.ok(momentsCount >= data.entries.length, 'Promoted v2 guides must retain session moments');
+} else {
+  assert.equal(momentsCount, 2855);
+}
 for (const original of originals) assert.deepEqual(data.assets[original.id], byId.get(original.id) && Object.fromEntries(
   ['pathname', 'name', 'contentType', 'bytes', 'sha256'].map(k => [k, byId.get(original.id)[k]])));
 const catalogText = JSON.stringify(data) + '\n';
@@ -137,6 +145,7 @@ const report = { generatedAt: data.generatedAt, originalAudioFiles: originals.le
   originalSourceGuideTranscriptAndAssociationContentPreserved: true, originalAudioAndTranscriptAssetsUnchanged: true,
   sourceEntries: data.entries.length, transcriptSegments: 199950, moments: 2855,
   totalAssets: nextPlanAssets.length, totalObjects: nextPlanAssets.length + 1,
+  moments: momentsCount,
   derivedBytes: additions.reduce((n, a) => n + a.audio.bytes, 0),
   totalStoredBytes: nextPlanAssets.reduce((n, a) => n + a.bytes, plan.catalog.bytes), catalogSha256: plan.catalog.sha256 };
 if (!checkOnly) {

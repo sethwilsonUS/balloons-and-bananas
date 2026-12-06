@@ -544,7 +544,7 @@ def preserved_entry_content(entry: dict, *, ignore_guide: bool = False) -> dict:
     }
     ignored_keys = {'inferredAge', 'slug', 'legacyId', 'transcripts', 'defaultTranscriptId', 'originalTranscriptId'}
     if ignore_guide:
-        ignored_keys |= {'title', 'overview', 'topics', 'moments'}
+        ignored_keys |= {'title', 'overview', 'topics', 'moments', 'limits'}
     normalized = {key: value for key, value in entry.items() if key not in ignored_keys}
     if 'transcripts' in entry:
         transcripts = [t for t in entry['transcripts'] if t.get('generation') != 'v2']
@@ -557,11 +557,13 @@ def preserved_entry_content(entry: dict, *, ignore_guide: bool = False) -> dict:
             normalized['sourceSha256'] = transcript['sourceSha256']
         elif transcripts:
             normalized['transcripts'] = transcripts
-    return {
+    result = {
         **normalized,
         'audio': [{key: value for key, value in audio.items() if key != 'available'} for audio in entry['audio']],
-        'limits': [limit for limit in entry['limits'] if limit not in derived_notes],
     }
+    if not ignore_guide:
+        result['limits'] = [limit for limit in entry['limits'] if limit not in derived_notes]
+    return result
 
 
 def archive_segments(path: Path) -> list[dict]:
@@ -815,8 +817,17 @@ def _normalize_v2_model_agreement(raw: object, *, label: str) -> dict | None:
     }
 
 
-def sanitize_v2_sidecar(sidecar: dict, *, role: str, rel_stem: str) -> dict:
-    """Create a reader-safe JSON sidecar copy free of local /Users paths and word timings."""
+def sanitize_v2_sidecar(
+    sidecar: dict,
+    *,
+    role: str,
+    rel_stem: str,
+    checked_accuracy: dict | None = None,
+    checked_model_agreement: dict | None = None,
+    inside_range: bool = False,
+    inferred_age: str | None = None,
+) -> dict:
+    """Create a reader-safe JSON sidecar copy free of local /Users paths, word timings, and unverified metrics."""
     sanitized = json.loads(json.dumps(sidecar, ensure_ascii=False))
     models = sanitized.get('models')
     if isinstance(models, dict):
@@ -840,6 +851,57 @@ def sanitize_v2_sidecar(sidecar: dict, *, role: str, rel_stem: str) -> dict:
         for utt in sanitized['utterances']:
             if isinstance(utt, dict):
                 utt.pop('word_timings', None)
+
+    def _to_raw_interval(interval: dict) -> dict:
+        return {'estimate': interval['estimate'], 'ci_95': list(interval['ci95'])}
+
+    accuracy_out = None
+    if checked_accuracy is not None:
+        accuracy_out = {
+            'source_split': checked_accuracy['sourceSplit'],
+            'gate_report_path': checked_accuracy['gateReportPath'],
+            'wer': _to_raw_interval(checked_accuracy['wer']),
+            'cer': _to_raw_interval(checked_accuracy['cer']),
+            'speaker_precision': {
+                'Child': _to_raw_interval(checked_accuracy['speakerPrecision']['Child']),
+                'Father': _to_raw_interval(checked_accuracy['speakerPrecision']['Father']),
+            },
+            'utterance_timing_f1': {
+                **_to_raw_interval(checked_accuracy['utteranceTimingF1']),
+                'tolerance_ms': checked_accuracy['utteranceTimingF1']['toleranceMs'],
+            },
+        }
+    agreement_out = None
+    if checked_model_agreement is not None:
+        raw_existing_ag = sanitized.get('model_agreement') if isinstance(sanitized.get('model_agreement'), dict) else {}
+        agreement_out = {
+            'status': checked_model_agreement['status'],
+            'comparison_available': checked_model_agreement['comparisonAvailable'],
+            'comparison_kind': checked_model_agreement['comparisonKind'],
+            'comparison_transcript_rel_path': raw_existing_ag.get('comparison_transcript_rel_path'),
+            'word_agreement': checked_model_agreement['wordAgreement'],
+            'character_agreement': checked_model_agreement['characterAgreement'],
+            'utterance_count_ratio': checked_model_agreement['utteranceCountRatio'],
+            'note': checked_model_agreement['note'],
+        }
+        sanitized['model_agreement'] = agreement_out
+
+    sanitized['per_session_metrics'] = {
+        'measured_age_range': {
+            'status': 'measured' if inside_range else 'not_measured',
+            'inside': inside_range,
+            'min_age': MEASURED_AGE_MIN,
+            'max_age': MEASURED_AGE_MAX,
+            'inferred_age': inferred_age,
+            'disclosure': (
+                f'Inside measured age range ({MEASURED_AGE_MIN}–{MEASURED_AGE_MAX}).'
+                if inside_range
+                else OUTSIDE_MEASURED_AGE_DISCLOSURE
+            ),
+        },
+        'accuracy': accuracy_out,
+        'model_agreement': agreement_out,
+    }
     serialized = json.dumps(sanitized, ensure_ascii=False, allow_nan=False)
     if '/Users/' in serialized or 'file://' in serialized:
         raise SystemExit(f'{role}/{rel_stem}.json: sanitized sidecar still contains machine paths')
@@ -948,13 +1010,17 @@ def ingest_v2_triple(
         locked_day = locked_day.strip()
         if not chat_path.stem.startswith(locked_day):
             raise SystemExit(f'{label}: evaluation_exhibit.locked_test_day {locked_day!r} does not match stem {chat_path.stem!r}')
-        if day_split is not None:
-            stems_meta = day_split.get('stems') if isinstance(day_split, dict) else None
-            stem_info = stems_meta.get(chat_path.stem) if isinstance(stems_meta, dict) else None
-            if not isinstance(stem_info, dict) or stem_info.get('split') != 'locked_test':
-                raise SystemExit(f'{label}: stem {chat_path.stem!r} is not in locked_test split in day-split manifest (ADR 0014)')
-            if stem_info.get('recording_day') != locked_day:
-                raise SystemExit(f'{label}: day-split recording_day {stem_info.get("recording_day")!r} != {locked_day!r}')
+        if day_split is None:
+            raise SystemExit(
+                f'{label}: evaluation transcript requires a readable day-split manifest '
+                '(pass --v2-day-split or stage tools/v2/manifests/day-split.json) per ADR 0014'
+            )
+        stems_meta = day_split.get('stems') if isinstance(day_split, dict) else None
+        stem_info = stems_meta.get(chat_path.stem) if isinstance(stems_meta, dict) else None
+        if not isinstance(stem_info, dict) or stem_info.get('split') != 'locked_test':
+            raise SystemExit(f'{label}: stem {chat_path.stem!r} is not in locked_test split in day-split manifest (ADR 0014)')
+        if stem_info.get('recording_day') != locked_day:
+            raise SystemExit(f'{label}: day-split recording_day {stem_info.get("recording_day")!r} != {locked_day!r}')
         if not isinstance(archived_tx, str) or not archived_tx.strip():
             raise SystemExit(f'{label}: evaluation_exhibit.archived_transcript_path must be non-empty')
         evaluation_exhibit = {
@@ -1056,7 +1122,16 @@ def ingest_v2_triple(
             raise SystemExit(f'{label}: fine-tuned transcript must not carry base_model_xxx_caveat')
         base_caveat_norm = None
 
-    metrics_block = external_metrics if external_metrics is not None else sidecar.get('per_session_metrics')
+    raw_sidecar_metrics = sidecar.get('per_session_metrics')
+    if raw_sidecar_metrics is not None:
+        if not isinstance(raw_sidecar_metrics, dict):
+            raise SystemExit(f'{label}: sidecar per_session_metrics must be an object or null')
+        _normalize_v2_accuracy(
+            raw_sidecar_metrics.get('accuracy'),
+            inside_measured_range=inside_range,
+            label=f'{label}.sidecar.per_session_metrics',
+        )
+    metrics_block = external_metrics if external_metrics is not None else raw_sidecar_metrics
     if metrics_block is not None and not isinstance(metrics_block, dict):
         raise SystemExit(f'{label}: per_session_metrics must be an object or null')
     accuracy = _normalize_v2_accuracy(
@@ -1131,7 +1206,15 @@ def ingest_v2_triple(
     if not passages:
         raise SystemExit(f'{label}: v2 transcript contains zero spoken passages')
 
-    sanitized_sidecar = sanitize_v2_sidecar(sidecar, role=role, rel_stem=rel_stem)
+    sanitized_sidecar = sanitize_v2_sidecar(
+        sidecar,
+        role=role,
+        rel_stem=rel_stem,
+        checked_accuracy=accuracy,
+        checked_model_agreement=model_agreement,
+        inside_range=inside_range,
+        inferred_age=inferred_age,
+    )
     return {
         'role': role,
         'rel_stem': rel_stem,
@@ -1451,8 +1534,14 @@ def main() -> None:
 
     v2_metrics = load(args.v2_metrics.resolve()) if args.v2_metrics else None
     v2_gate_manifest = load(args.v2_gate_manifest.resolve()) if args.v2_gate_manifest else None
-    v2_day_split_path = args.v2_day_split.resolve() if args.v2_day_split else (library / 'tools/v2/manifests/day-split.json')
-    v2_day_split = load(v2_day_split_path) if v2_day_split_path.is_file() else None
+    if args.v2_day_split is not None:
+        v2_day_split_path = args.v2_day_split.resolve()
+        if not v2_day_split_path.is_file():
+            raise SystemExit(f'Explicit --v2-day-split file not found: {v2_day_split_path}')
+        v2_day_split = load(v2_day_split_path)
+    else:
+        default_split_path = library / 'tools/v2/manifests/day-split.json'
+        v2_day_split = load(default_split_path) if default_split_path.is_file() else None
     v2_guides_by_sha = load_v2_guides_by_sha256(args.v2_guides.resolve() if args.v2_guides else None)
     v2_records = discover_v2_records(
         library,
@@ -1711,7 +1800,7 @@ def main() -> None:
                 matched_guide = v2_guides_by_sha.get(v2_item['chat_sha256'])
                 promote_eligible = (
                     v2_item['role'] == 'primary'
-                    and host_unit['provenance'] == 'local_ai_draft'
+                    and host_unit['provenance'] in ('local_ai_draft', 'talkbank_ai_draft')
                     and v2_item['router_status'] not in BLOCKED_PROMOTION_ROUTER_STATUSES
                     and is_v2_gate_approved(
                         v2_gate_manifest,
@@ -1727,7 +1816,7 @@ def main() -> None:
                     if generic_limit not in guide_limits:
                         guide_limits.insert(0, generic_limit)
                     guide_limits.insert(0, 'Original audio is available for playback. Transcript timestamps are navigation aids; audio associations, speech recognition and alignment have not been independently verified by listening.' if host_base['audio'] else 'No audio file has a confirmed association with this source.')
-                    guide_limits.extend(build_age_limits('local_ai_draft', host_base['dates'], host_base['inferredAge']))
+                    guide_limits.extend(build_age_limits(host_unit['provenance'], host_base['dates'], host_base['inferredAge']))
                     v2_host_base = {
                         **host_base,
                         'title': matched_guide.get('title') or host_base['title'],
@@ -1805,7 +1894,11 @@ def main() -> None:
     source_ids = {item['id'] for entry in entries for t in entry['transcripts'] for item in t['sources']}
     if len(audio_ids) != 477 or len(v1_and_source_ids) != 1082:
         raise ValueError('Incomplete source/audio export')
-    if sum(len(entry['moments']) for entry in entries) != 2855:
+    legacy_moments_total = sum(len(base['moments']) for _u, base, tx in unit_records if tx.get('generation') != 'v2')
+    if legacy_moments_total != 2855:
+        raise ValueError('Incomplete summary-landmark export')
+    has_promoted_v2_guide = any(entry_default_transcript(entry).get('generation') == 'v2' for entry in entries)
+    if not has_promoted_v2_guide and sum(len(entry['moments']) for entry in entries) != 2855:
         raise ValueError('Incomplete summary-landmark export')
     if len([entry for entry in entries if not entry['audio']]) != 1:
         raise ValueError('Missing-audio entry count changed')
