@@ -201,6 +201,13 @@ test('opt-in AI-attributed child speech excludes non-Child AI speakers, keeps co
   await expect(page.locator('table.concordance-table tbody tr')).toHaveCount(3);
   await saveOptionalScreenshot(page, testInfo, 't58-concordance-on-light.png');
 
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await auditAllThemes(page, '/search?q=I&speaker=child&view=concordance&aiChild=1');
+
   // Markerless Details view disables the opt-in checkbox until a marker is selected
   await page.goto('/search');
   await page.locator('details.linguistic-filters > summary').click();
@@ -208,13 +215,6 @@ test('opt-in AI-attributed child speech excludes non-Child AI speakers, keeps co
   await page.goto('/search?aiChild=1');
   await expect(page.getByLabel('Include AI-attributed child speech')).not.toBeChecked();
   await expect(page.locator('.search-status')).toHaveText('1–7 of 7 sessions');
-
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 800 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  }
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await auditAllThemes(page, '/search?q=I&speaker=child&view=concordance&aiChild=1');
 
   // 3. API boundaries reject non-boolean aiChild flags
   const origin = new URL(baseURL!).origin;
